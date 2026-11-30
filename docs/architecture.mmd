@@ -1,0 +1,7 @@
+flowchart TD
+    broker["Pact Broker"] -->|Deployments and contract checks| collector["CI evidence collector"]
+    collector -->|Attach report to issue| attachment["Jira issue attachment"]
+    collector -->|Publisher uploads report| storage["Forge issue report storage"]
+    attachment --> resolver["Forge resolver and rollback planner"]
+    storage --> resolver
+    resolver -->|Issue access, publisher and freshness checked| panel["Jira issue panel"]

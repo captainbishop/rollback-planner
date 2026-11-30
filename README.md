@@ -1,64 +1,126 @@
-<p align="center"><img src="docs/banner.png" alt="Rollback Planner for Jira" width="100%" /></p>
+<p align="center">
+  <a href="#try-it-in-jira"><img src="docs/banner.png" alt="Rollback Planner for Jira" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="manifest.yml"><img src="https://img.shields.io/badge/Atlassian-Forge-1868DB?style=flat-square" alt="Atlassian Forge manifest"></a>
+  <a href="#try-it-in-jira"><img src="https://img.shields.io/badge/Jira-Cloud-1868DB?style=flat-square" alt="Jira Cloud installation"></a>
+  <a href="integration/pact-broker.mjs"><img src="https://img.shields.io/badge/Pact-Broker-8A4FFF?style=flat-square" alt="Pact Broker integration"></a>
+  <a href="web/"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&amp;logo=javascript&amp;logoColor=black" alt="JavaScript panel source"></a>
+  <a href="web/src/style.css"><img src="https://img.shields.io/badge/CSS-663399?style=flat-square&amp;logo=css&amp;logoColor=white" alt="Panel styles"></a>
+  <a href="#run-locally"><img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node.js 24 setup"></a>
+  <a href="https://github.com/captainbishop/rollback-planner/actions/workflows/verify-rollback.yml"><img src="https://github.com/captainbishop/rollback-planner/actions/workflows/verify-rollback.yml/badge.svg?branch=main" alt="Live Pact verification status"></a>
+</p>
 
 <p align="center">
   <a href="#try-it-in-jira">Try it in Jira</a> ·
-  <a href="https://github.com/captainbishop/rollback-planner/actions/workflows/verify-rollback.yml">Live contract checks</a> ·
-  <a href="docs/jira-setup.md#reproduce-the-codegeist-demo">Run the demo</a> ·
-  <a href="#how-it-works">Architecture</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#see-a-rollback-check">Live demo</a> ·
+  <a href="#what-you-can-do-today">Capabilities</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#what-each-integration-does">Integrations</a> ·
+  <a href="#run-locally">Local setup</a> ·
+  <a href="#repo-layout">Repo layout</a> ·
+  <a href="#contributing">Contribute</a>
 </p>
 
 # Rollback Planner for Jira
 
-Two rollback orders can end on the same versions and still have different outcomes. During the first step, one service is already on its target version while its peer is still running the current version. Rollback Planner checks that intermediate pairing and the final pairing against recorded Pact contract results, then shows the evidence on the Jira issue.
+Two rollback orders can reach the same versions and pass through different intermediate states. Rollback Planner checks the published Pact results for each version pair and puts the comparison on the Jira issue where the responder is making the call.
 
-## Try it in Jira
+## See a rollback check
 
-1. As a Jira site administrator, [install Rollback Planner][install] and [choose a trusted report publisher](docs/jira-setup.md#choose-a-report-publisher). For a test site, you can use your own Jira account.
-2. Open a Jira test issue and copy its key. [Generate a fresh report on GitHub](docs/jira-setup.md#run-it-on-github) for that key. The workflow runs its own Pact Broker and both services.
-3. As the configured publisher, open **Rollback Planner** on that issue. Choose **Upload report** and select the unzipped `rollback-evidence.json` within 30 minutes of capture.
-
-To inspect a result before installing, open a completed run under [Live contract checks](https://github.com/captainbishop/rollback-planner/actions/workflows/verify-rollback.yml). The run summary shows the outcome at each step. Its downloadable archive includes the report and the Pact Broker responses behind it.
-
-## Assess a rollback
-
-In the included integration run, Release Review sends a policy that the older Open Policy Agent rejects with HTTP 400. Rolling back Release Review first removes that incompatibility. [Inspect the verification run](https://github.com/captainbishop/rollback-planner/actions/runs/46390451364).
+Open Policy Agent 0.37.2 rejects the newer Release Review policy with HTTP 400. Rolling back Release Review first puts the earlier policy in place while Open Policy Agent is still on its current version. The next step passes as well.
 
 | Rollback order | First step, with the peer still on its current version | Second step, with both on their targets |
 | --- | --- | --- |
 | Release Review first | Passed | Passed |
 | Open Policy Agent first | Failed | Passed |
 
-Choose **Both services** to compare those sequences, or select a single service to check just its first step. Expand **View step evidence** for the full version identifiers and source records. When evidence expires or a pairing lacks a conclusive result, the panel shows **Unknown** for the affected assessment. For a GitHub-hosted demo, **Open CI run** leads to the archived records from the temporary broker.
+The workflow runs both Open Policy Agent releases and publishes the actual Pact Broker responses. Open a completed run to see the decision and download the original records. [Live contract checks][checks]
 
-![Rollback Planner showing Release Review first and the failed step in the alternate order](docs/rollback-panel.png)
+![Rollback Planner showing Release Review first and a failed first step in the reverse order](docs/rollback-panel.png)
 
-## How it works
+## What you can do today
 
-| Location | Responsibility |
+| Action | What Jira shows |
 | --- | --- |
-| [integration/](integration/) | Reads the current and target deployments from Pact Broker, checks exact version pairs, then reads the current deployments again to detect changes during capture. |
-| [app/](app/) | Validates reports, enforces the 30-minute evidence window and evaluates each order. |
-| [src/](src/) and [manifest.yml](manifest.yml) | Connect the issue panel and site settings to Forge. The resolver checks Jira permissions and the configured publisher before accepting an upload. |
-| [web/](web/) | Renders the assessment, deployment versions, step evidence and publisher settings. |
-| [scripts/](scripts/) | Collects an issue-bound report and optionally attaches it to Jira from a team's CI account. |
-| [test/](test/) and [validation/](validation/) | Check input handling and run the two services against a real Pact Broker. |
-| [.github/workflows/](.github/workflows/) | Builds the app, runs the public verification and supports publishing evidence from a configured team environment. |
+| Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
+| Check a single-service rollback | The target version checked against the peer's current version. |
+| Inspect a step | Full version identifiers and the related deployment and verification records. A demo report includes the captured responses and the recorded mismatch. A team report links to its broker. |
+| Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
 
-A passing check covers the published contract for those two versions. The responder decides whether to proceed with the rollback. The app makes no deployment changes.
+Open **View step evidence** on the failed step to read the mismatch, then select **View Pact verification** to read the broker response.
 
-## Run the project
+![Open Policy Agent-only rollback showing the captured mismatch, expected 200 but was 400](docs/step-evidence.png)
 
-Use Node.js 24. From the repository root, install dependencies, run the unit tests and build the Forge panel.
+A passing result covers the published contract for those versions. The responder decides and carries out the rollback.
+
+## Architecture
+
+[![Pact Broker supplies deployment and verification records to the collector. A Jira attachment or a publisher upload supplies the report to Forge. The Jira issue panel shows the assessment.](docs/architecture.png)](docs/architecture.svg)
+
+[Full-size diagram](docs/architecture.svg) · [Mermaid source](docs/architecture.mmd)
+
+The collector reads current and previous deployments, then queries the verification matrix for each exact pair. It reads the current deployments again before writing the report so a change during collection fails the run. The Forge resolver checks the viewer's issue access and selects the latest report from the configured publisher.
+
+## Technology stack
+
+| Surface | Implementation |
+| --- | --- |
+| Jira app | Forge Custom UI, Jira Cloud REST API and Forge storage |
+| Panel | JavaScript and CSS bundled with Vite |
+| Evidence | Node.js collector, Pact Broker deployment records and verification matrix |
+| Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker and two pinned Open Policy Agent releases |
+
+## What each integration does
+
+- **Pact Broker** records the deployed versions and published verification results. Rollback targets use Git commit IDs or SHA-256 artifact identifiers.
+- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the assessment on that issue.
+- **GitHub Actions** produces the demo evidence archive. Teams can also use the publishing workflow to attach reports with a configured Jira service account. [Jira and CI setup](docs/jira-setup.md#connect-pact-broker-and-jira)
+
+## Try it in Jira
+
+1. As a Jira site administrator, [install Rollback Planner][install] and [choose a report publisher](docs/jira-setup.md#choose-a-report-publisher). On a test site, you can use your own Jira account.
+2. Copy the key of a Jira test issue. [Run the verification workflow](docs/jira-setup.md#run-it-on-github) for that key in a fork, or generate the report locally.
+3. Open **Rollback Planner** on the matching issue as the publisher. Choose **Upload report** and select the unzipped `rollback-evidence.json` within 30 minutes of capture.
+
+## Run locally
+
+Use Node.js 24 to install, test and build the Forge panel.
 
 ```sh
+git clone https://github.com/captainbishop/rollback-planner.git
+cd rollback-planner
 npm ci
 npm test
 npm run build
 ```
 
-To connect your team's environment, record both services' deployments in Pact Broker or PactFlow and use Git commit IDs or SHA-256 artifact identifiers as version numbers. The [Jira and CI setup guide](docs/jira-setup.md#connect-pact-broker-and-jira) lists the required variables and publisher credentials.
+Generate a fresh report with the bundled verifier on Linux or Ubuntu on WSL. It starts the broker, runs both services and writes the report and source records to its output directory. Use your Jira test issue key in the command. [Verification prerequisites](docs/jira-setup.md#run-it-locally)
 
-[Contribution guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Privacy policy](https://gist.github.com/captainbishop/f0a5ede4d4183a55ac90ffbada1c1773)
+```sh
+bash validation/run.sh YOUR-123
+```
 
+To deploy an independent copy or connect your team's broker, follow the [Jira and CI setup guide](docs/jira-setup.md).
+
+## Repo layout
+
+| Path | Contents |
+| --- | --- |
+| [app/](app/) | Report validation, evidence expiry and rollback evaluation |
+| [integration/](integration/) | Pact Broker client and CI source identity |
+| [src/](src/) and [manifest.yml](manifest.yml) | Forge entry points, resources and permissions |
+| [web/](web/) | Jira panel, responsive styles and publisher settings |
+| [scripts/](scripts/) | Collector and optional Jira attachment publisher |
+| [test/](test/) | Input and fallback checks |
+| [validation/](validation/) | Live broker and service verification |
+| [.github/workflows/](.github/workflows/) | Build, live verification and evidence publishing |
+| [docs/](docs/) | Setup, architecture and screenshots |
+
+## Contributing
+
+Review the [contribution guide](CONTRIBUTING.md) for setup and verification. Report a vulnerability through the [private reporting route](SECURITY.md). The [privacy policy](https://gist.github.com/captainbishop/f0a5ede4d4183a55ac90ffbada1c1773) describes what the app stores and who can see it.
+
+[checks]: https://github.com/captainbishop/rollback-planner/actions/workflows/verify-rollback.yml
 [install]: https://developer.atlassian.com/console/install/d26076d3-c22a-425d-9c7a-29e82e9481bf?signature=AYABeMW6oqFVfju44AOGi8cOhx0AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBjx4I4n3nRfDZ2UGqM7A%2B7wAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDIzzHkha4iwctWuWiQIBEIA7lkcQIdcoLAqMQZnjK1H9SWsdyWD6kqnULpiUCHJ6g0ipiRbf76NMod0mgqb5mPNuilCM%2Bb7BCR5X6M8AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFK2dmJ4q%2F4OHkOgC4O1R0YAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM%2ByXTsiakHtOmfoDEAgEQgDsfJWDlrVcRh83pmTTxCPHVgZ6%2FP6yPqRR%2BE1hS8JTzvl9AKukiG%2BpSo4BGwutU5Hh0C1QptoiKQgPclgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAW1z5an8xP8L%2BeZvsV0RDfgAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxq%2F6S%2B53tVmL5e4QsCARCAO1t2FVUc%2BCdSLkie5M18AzHOu%2FxWOplZVTYfAkal7c2RQW5yGWIRobBSPlLHIP2d%2FA3YjozzMhOg%2BMQrAgAAAAAMAAAQAAAAAAAAAAAAAAAAAJGct1AwYmQyJWUNFHTtZt3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL8bHboO18jOPhvjVRp6%2FE1DES9QGsGWWSQBU0eEnXHvi6twBX8urHEOFUqcPGcAmHEjTAZKQMUODpG6janY7aeWe4%3D&product=jira
