@@ -17,7 +17,9 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const pact = join(root, 'node_modules/@pact-foundation/pact-cli/bin/pact.js');
 const runtime = process.env.ROLLBACK_VALIDATION_RUNTIME;
 const issueKey = process.env.ROLLBACK_JIRA_ISSUE;
-if (!runtime || !/^[A-Z][A-Z0-9_]{0,20}-[1-9]\d*$/.test(issueKey ?? '')) {
+const reportScope = process.env.ROLLBACK_VALIDATION_SCOPE ?? 'both';
+if (!runtime || !/^[A-Z][A-Z0-9_]{0,20}-[1-9]\d*$/.test(issueKey ?? '')
+  || !['both', 'consumer', 'provider'].includes(reportScope)) {
   throw new Error('Run validation/run.sh with the Jira issue key.');
 }
 const output = join(runtime, 'evidence');
@@ -157,25 +159,45 @@ async function collectReport(environmentId) {
   });
 
   try {
-    const report = await collectEvidence({
+    const brokerConfig = {
       PACT_BROKER_URL: brokerReadUrl, PACT_BROKER_TOKEN: brokerToken,
       PACT_ENVIRONMENT_ID: environmentId,
       PACT_CONSUMER: consumerName, PACT_PROVIDER: providerName,
-      PACT_CONSUMER_TARGET: consumers[0].digest, PACT_PROVIDER_TARGET: providers[0].digest,
+    };
+    const collect = (consumer, provider) => collectEvidence({
+      ...brokerConfig, PACT_CONSUMER_TARGET: consumer, PACT_PROVIDER_TARGET: provider,
     }, issueKey, reportSource('local-pact'));
-    const plan = planRollback(report);
-    assert.equal(plan.recommendedOrder, 'consumer-first');
-    assert.deepEqual(plan.orders.map(order => order.status), ['conflict', 'verified']);
+    const reports = { both: await collect(consumers[0].digest, providers[0].digest) };
+    const comparison = planRollback(reports.both);
+    const { scope: fullScope, ...unscopedReport } = reports.both;
+    assert.equal(fullScope, 'both');
+    assert.deepEqual(planRollback(unscopedReport), comparison);
+    assert.equal(comparison.recommendedOrder, 'consumer-first');
+    assert.deepEqual(comparison.orders.map(order => order.status), ['conflict', 'verified']);
     for (const [role, expected] of [['consumer', 'pass'], ['provider', 'fail']]) {
-      const single = selectRollbackScope(plan, role);
-      assert.equal(single.orders.length, 1);
-      const [step] = single.orders[0].steps;
-      assert.equal(single.orders[0].steps.length, 1);
+      const soloReport = role === 'consumer' ? await collect(consumers[0].digest, undefined)
+        : await collect('', providers[0].digest);
+      reports[role] = soloReport;
+      const { scope, ...unscoped } = soloReport;
+      assert.equal(scope, role);
+      assert.deepEqual(planRollback(unscoped).orders, []);
+      assert.equal(soloReport.deployments.length, 3);
+      assert.equal(soloReport.checks.length, 1);
+      const soloPlan = planRollback(soloReport);
+      assert.equal(soloPlan.recommendedOrder, null);
+      assert.deepEqual(soloPlan.orders, selectRollbackScope(comparison, role).orders);
+      const [step] = soloPlan.orders[0].steps;
       assert.equal(step.check.result, expected);
-      assert.equal(step.versions[role].version, plan.deployments[role].target.version);
+      assert.equal(step.versions[role].version, comparison.deployments[role].target.version);
       const held = role === 'consumer' ? 'provider' : 'consumer';
-      assert.equal(step.versions[held].version, plan.deployments[held].current.version);
+      assert.equal(soloPlan.deployments[held].target, undefined);
+      assert.equal(step.versions[held].version, comparison.deployments[held].current.version);
+      assert.deepEqual(selectRollbackScope(soloPlan, held).orders, []);
+      assert.deepEqual(selectRollbackScope(soloPlan, 'both').orders, []);
     }
+    await assert.rejects(collect('', undefined), /one or two immutable rollback target versions/);
+    const report = reports[reportScope];
+    const plan = planRollback(report);
     assert.equal(plan.orders.flatMap(order => order.steps).every(step => Boolean(step.check.url)), true);
     const links = new Set([...report.deployments, ...report.checks].map(record => record.url));
     report.source.archive = 'pact-records-v1';
@@ -198,10 +220,12 @@ async function collectReport(environmentId) {
     const upload = parseReportUpload(contents, issueKey);
     assert.ok(upload.report, upload.error);
     const { source } = planRollback(upload.report);
-    const rejected = report.checks.find(check => check.result === 'fail');
-    assert.ok(source.archive[rejected.url].testResults.some(test => test.success === false
-      && test.mismatches?.some(mismatch => mismatch.attribute === 'status' && mismatch.description === 'expected 200 but was 400')));
-    assert.equal(links.size, 7);
+    if (reportScope !== 'consumer') {
+      const rejected = report.checks.find(check => check.result === 'fail');
+      assert.ok(source.archive[rejected.url].testResults.some(test => test.success === false
+        && test.mismatches?.some(mismatch => mismatch.attribute === 'status' && mismatch.description === 'expected 200 but was 400')));
+    }
+    assert.equal(links.size, reportScope === 'both' ? 7 : 4);
     for (const url of links) {
       const file = join(output, 'records', sha256(Buffer.from(url)).slice(7) + '.json');
       assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { url, document: source.archive[url] });
@@ -211,17 +235,19 @@ async function collectReport(environmentId) {
       const rows = plan.orders.map(order => {
         const [first, second] = order.steps;
         const service = first.versions[first.service].name;
-        return '| ' + service + ' first | ' + first.check.result + ' | ' + second.check.result + ' |';
+        return '| ' + service + (second ? ' first' : ' only') + ' | ' + first.check.result
+          + ' | ' + (second?.check.result ?? '—') + ' |';
       });
       await appendFile(process.env.GITHUB_STEP_SUMMARY, [
         '## Rollback contract results', '',
         '| Rollback order | First step | Second step |', '| --- | --- | --- |', ...rows, '',
-        'The first-step result also applies when only that service is rolled back.', '',
+        reportScope === 'both' ? 'The first-step result also applies when only that service is rolled back.'
+          : 'The other service stays on its current version.', '',
         'Report for `' + issueKey + '`. Valid until **' + new Date(plan.expiresAt).toISOString() + '**.',
         'Download the evidence archive from this run for the report and its Pact Broker records.', '',
       ].join('\n'));
     }
-    console.log('The Rollback Planner collector confirmed the recorded pairings and selected Release Review first.');
+    console.log('Pact records confirmed both rollback orders and each single-service assessment.');
   } finally {
     await new Promise(resolve => proxy.close(resolve));
   }

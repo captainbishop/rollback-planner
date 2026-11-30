@@ -1,6 +1,6 @@
 flowchart TB
     broker["Pact Broker<br/>Deployment records and contract results"]
-    collector["Evidence collector<br/>Checks three version pairs and rechecks current deployments"]
+    collector["Evidence collector<br/>Checks each requested version pair and rechecks current deployments"]
     report["Issue-bound report<br/>Capture time and record references"]
     attachment["Jira attachment<br/>Team CI publishes to the issue"]
     storage["Forge storage<br/>Trusted publisher uploads through the panel"]

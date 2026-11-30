@@ -45,7 +45,7 @@ The workflow runs both Open Policy Agent releases and publishes the Pact Broker 
 | Action | What Jira shows |
 | --- | --- |
 | Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
-| Check a single-service rollback | The target version checked against the peer's current version. |
+| Check a single-service rollback | Supply one rollback target to check it against the peer's current version. |
 | Inspect a step | Full version identifiers and the related deployment and verification records. A demo report includes the captured responses and the recorded mismatch. A team report links to its broker. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
 
@@ -57,13 +57,13 @@ A passing result covers the published contract for those versions. The responder
 
 ## Architecture
 
-[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/rollback-evidence-flow.png)](docs/rollback-evidence-flow.svg)
+[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/rollback-evidence-flow.png?v=4b5329631ef4)](docs/rollback-evidence-flow.svg?v=4b5329631ef4)
 
-[Full-size diagram](docs/rollback-evidence-flow.svg) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
+[Full-size diagram](docs/rollback-evidence-flow.svg?v=4b5329631ef4) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
 
-- **Collect.** The collector checks each target against the peer's current version, then checks both targets together. It reads the current deployments again and stops if either changed during collection. [Pact Broker client](integration/pact-broker.mjs)
+- **Collect.** The collector checks each supplied target against the peer's current version. When both targets are supplied, it also checks them together. It reads the current deployments again and stops if either changed during collection. [Pact Broker client](integration/pact-broker.mjs)
 - **Publish.** Team CI can attach the issue-bound report to Jira. The configured publisher can also upload it in the panel, which checks the account's Jira issue and attachment permissions before saving the report in Forge. [Jira and CI setup](docs/jira-setup.md)
-- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then evaluates both orders from the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Rollback planner](app/planner.mjs)
+- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then evaluates the rollback from the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Rollback planner](app/planner.mjs)
 
 ## Technology stack
 

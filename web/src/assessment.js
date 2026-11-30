@@ -139,7 +139,7 @@ function deploymentTable(records, selected) {
     row.append(name);
     row.insertCell().append(version(current));
     const after = row.insertCell();
-    if (selected === 'both' || selected === role) after.append(version(target));
+    if (target && (selected === 'both' || selected === role)) after.append(version(target));
     else after.append(element('span', 'held', 'Unchanged'));
   }
   return table;
@@ -211,12 +211,18 @@ export function setPlan(plan) {
   const sameReport = snapshot?.source?.runId === plan.source?.runId && snapshot?.capturedAt === plan.capturedAt;
   snapshot = plan;
   clearTimeout(expiryTimer);
-  scope.replaceChildren(new Option('Both services', 'both'));
+  const choices = [];
   if (plan.deployments && plan.expiresAt > Date.now()) {
-    for (const role of ['consumer', 'provider']) scope.add(new Option(plan.deployments[role].current.name + ' only', role));
-    if (sameReport) scope.value = previous;
+    if (plan.orders.length > 1) choices.push(new Option('Both services', 'both'));
+    for (const role of ['consumer', 'provider']) {
+      const { current, target } = plan.deployments[role];
+      if (target) choices.push(new Option(current.name + ' only', role));
+    }
     expiryTimer = setTimeout(() => setPlan(unknownPlan('The evidence has expired. Collect a fresh report.')), plan.expiresAt - Date.now());
   }
+  scope.replaceChildren(...choices);
+  scope.hidden = field('scope-label').hidden = choices.length < 2;
+  if (sameReport && choices.some(choice => choice.value === previous)) scope.value = previous;
   draw();
 }
 

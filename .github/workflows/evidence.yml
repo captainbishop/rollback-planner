@@ -10,12 +10,12 @@ on:
         required: true
         type: string
       consumer_target:
-        description: Previously deployed immutable consumer version
-        required: true
+        description: Previously deployed consumer version (leave blank to keep it current)
+        required: false
         type: string
       provider_target:
-        description: Previously deployed immutable provider version
-        required: true
+        description: Previously deployed provider version (leave blank to keep it current)
+        required: false
         type: string
 
 permissions:

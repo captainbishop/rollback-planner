@@ -39,7 +39,7 @@ The publisher setting applies to the current Jira site.
 
 Open **Actions → Verify rollback checks** to inspect a recent successful run. The summary shows the actual contract outcome for each step. Its evidence archive contains `rollback-evidence.json` and the original Pact Broker responses in `records/`. Sign in to GitHub to download the archive within seven days of the run. Generate a fresh report when you want to load one into Jira.
 
-To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and start the run. The key appears in the run summary and report. The workflow starts its own Pact Broker and runs both Open Policy Agent releases.
+To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and choose the report scope. Select `both` to compare orders, `consumer` for Release Review only, or `provider` for Open Policy Agent only. The workflow starts its own Pact Broker and runs both Open Policy Agent releases.
 
 Download and unzip the evidence archive. Open **Rollback Planner** on the matching Jira issue as its configured publisher, select **Upload report**, and choose `rollback-evidence.json` before the expiry time in the run summary. The panel's **Open CI run** link opens the run that produced the report. Automatic checks use `VERIFY-1` as their report key.
 
@@ -55,7 +55,7 @@ Use the key of your own Jira test issue. The runner prints the output directory 
 
 Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first**. Expand **View step evidence** on the failed step to read the mismatch. **View Pact verification** opens the captured response inside Jira. Each service also has a deployment record. The same documents are available in `records/` after the runner exits.
 
-Change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. Changing scope only reads the existing report.
+With the default report, change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. To generate a report that covers just one service, append `consumer` or `provider` to the command above. The panel opens to that service.
 
 ## Connect Pact Broker and Jira
 
@@ -74,15 +74,15 @@ Store `PACT_BROKER_TOKEN` as a secret with read access to the deployment and ver
 
 For a scoped publisher token, select **Jira** when creating the token. Use the attachment endpoint's documented scopes. The publisher resolves the Cloud ID from the configured site and sends the token to Atlassian's scoped-token API. [Jira attachment permissions and scopes](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-attachments/#api-rest-api-3-issue-issueidorkey-attachments-post)
 
-Run **Rollback evidence** from the trusted workflow branch. Supply the Jira issue key and both rollback target versions exactly as they were published to Pact Broker. Each service needs one current deployment in the selected environment and a previous deployment for the rollback target on the same application instance.
+Run **Rollback evidence** from the trusted workflow branch. Supply the Jira issue key and at least one rollback target exactly as it was published to Pact Broker. Enter both targets to compare the two orders. Leave a target blank to keep that service on its current version. Both services need a current deployment in the selected environment. Each supplied target needs a past deployment on the same application instance.
 
-For a local CI operator, set `JIRA_ISSUE_KEY`, `PACT_CONSUMER_TARGET`, and `PACT_PROVIDER_TARGET` in the environment. Run `npm run evidence` to query the broker and inspect the statuses without writing to Jira. Run `npm run evidence -- --publish` to collect again and attach the resulting report directly to that Jira issue.
+For a local CI operator, set `JIRA_ISSUE_KEY` and set `PACT_CONSUMER_TARGET`, `PACT_PROVIDER_TARGET`, or both. Run `npm run evidence` to query the broker and inspect the results. Run `npm run evidence -- --publish` to collect again and attach the resulting report directly to that Jira issue.
 
 For automated publishing, the Jira attachment author identifies the trusted source. A report uploaded through the panel is stored by the app and is visible to Jira users who can view the issue. Rollback Planner uses the latest upload from the site's trusted publisher, checks that the report belongs to the issue, and expires it 30 minutes after capture.
 
 ## Verify the journey
 
-- In Pact Broker, confirm the two current deployments and the two historical rollback versions.
+- In Pact Broker, confirm the two current deployments and the rollback targets you supplied.
 - Publish a report and open **Rollback Planner** on the matching Jira issue. Confirm each result matches the published Pact verification for that exact consumer–provider pair.
 - Expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier captures copies you can inspect after the broker stops.
 - In a Jira issue without a report from the configured publisher, confirm the panel shows **Unknown**.

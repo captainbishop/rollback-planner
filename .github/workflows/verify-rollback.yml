@@ -14,6 +14,14 @@ on:
         description: Jira test issue key for the report
         required: true
         type: string
+      scope:
+        description: Services to roll back (consumer is Release Review, provider is Open Policy Agent)
+        type: choice
+        default: both
+        options:
+          - both
+          - consumer
+          - provider
 
 permissions:
   contents: read
@@ -37,7 +45,8 @@ jobs:
         id: checks
         env:
           ISSUE_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || 'VERIFY-1' }}
-        run: bash validation/run.sh "$ISSUE_KEY"
+          ROLLBACK_SCOPE: ${{ inputs.scope || 'both' }}
+        run: bash validation/run.sh "$ISSUE_KEY" "$ROLLBACK_SCOPE"
       - name: Collect the report and source records
         env:
           EVIDENCE_DIR: ${{ steps.checks.outputs.evidence_dir }}

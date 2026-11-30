@@ -7,16 +7,19 @@ function configuration(env) {
   const token = env.PACT_BROKER_TOKEN;
   const environmentId = env.PACT_ENVIRONMENT_ID;
   const services = {
-    consumer: { name: env.PACT_CONSUMER, target: env.PACT_CONSUMER_TARGET },
-    provider: { name: env.PACT_PROVIDER, target: env.PACT_PROVIDER_TARGET },
+    consumer: { name: env.PACT_CONSUMER, target: env.PACT_CONSUMER_TARGET ?? '' },
+    provider: { name: env.PACT_PROVIDER, target: env.PACT_PROVIDER_TARGET ?? '' },
   };
   if (!env.PACT_BROKER_URL || base.protocol !== 'https:' || base.username || base.password || base.search || base.hash
     || !token || /[\r\n]/.test(token)
     || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(environmentId ?? '')
     || services.consumer.name === services.provider.name
-    || roles.some(role => !/^[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,99}$/.test(services[role].name ?? '')
-      || !immutableVersion(services[role].target))) {
-    throw new Error('Configure the Pact Broker URL and token, environment ID, service names and immutable target versions.');
+    || roles.some(role => !/^[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,99}$/.test(services[role].name ?? ''))) {
+    throw new Error('Configure the Pact Broker URL and token, environment ID and service names.');
+  }
+  const targets = roles.map(role => services[role].target).filter(target => target !== '');
+  if (!targets.length || !targets.every(immutableVersion)) {
+    throw new Error('Supply one or two immutable rollback target versions.');
   }
   return { base, token, environmentId, services };
 }
@@ -113,16 +116,19 @@ export async function collectEvidence(env, issueKey, run) {
       instance: rows[0].applicationInstance ?? '',
     };
   };
-  const [consumer, provider] = await Promise.all(roles.map(readCurrent));
-  const [oldConsumer, oldProvider] = await Promise.all([consumer, provider].map(item =>
-    previousDeployment(get, environmentId, item.service, services[item.service], base.origin, item.instance)));
-  const checks = await Promise.all([
-    verifyPair(get, consumer, oldProvider, base.origin),
-    verifyPair(get, oldConsumer, provider, base.origin),
-    verifyPair(get, oldConsumer, oldProvider, base.origin),
-  ]);
+  const current = await Promise.all(roles.map(readCurrent));
+  const [consumer, provider] = current;
+  const targets = await Promise.all(current.map(item => {
+    const service = services[item.service];
+    return service.target ? previousDeployment(get, environmentId, item.service, service, base.origin, item.instance) : null;
+  }));
+  const [oldConsumer, oldProvider] = targets;
+  const scope = oldConsumer && oldProvider ? 'both' : oldConsumer ? 'consumer' : 'provider';
+  const pairs = [[consumer, oldProvider], [oldConsumer, provider], [oldConsumer, oldProvider]];
+  const checks = await Promise.all(pairs.filter(pair => pair.every(Boolean))
+    .map(([consumerVersion, providerVersion]) => verifyPair(get, consumerVersion, providerVersion, base.origin)));
   const final = await Promise.all(roles.map(readCurrent));
-  for (const [index, item] of [consumer, provider].entries()) {
+  for (const [index, item] of current.entries()) {
     if (item.id !== final[index].id || item.version !== final[index].version) {
       throw new Error('The deployment changed during verification. Collect a new report.');
     }
@@ -130,10 +136,11 @@ export async function collectEvidence(env, issueKey, run) {
   return {
     schema: 2,
     issueKey,
+    scope,
     environment: { id: environmentId, name: meta.name },
     capturedAt: new Date().toISOString(),
     source: { kind: 'pact-broker', origin: base.origin, ...run },
-    deployments: [consumer, provider, oldConsumer, oldProvider],
+    deployments: [...current, ...targets.filter(Boolean)],
     checks,
   };
 }

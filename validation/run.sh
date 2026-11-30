@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 || ! $1 =~ ^[A-Z][A-Z0-9_]{0,20}-[1-9][0-9]*$ ]]; then
-    printf 'Usage: bash validation/run.sh JIRA-123\n' >&2
+if [[ $# -lt 1 || $# -gt 2 || ! $1 =~ ^[A-Z][A-Z0-9_]{0,20}-[1-9][0-9]*$ || ! ${2:-both} =~ ^(both|consumer|provider)$ ]]; then
+    printf 'Usage: bash validation/run.sh JIRA-123 [both|consumer|provider]\n' >&2
     exit 1
 fi
 if [[ $(uname -sm) != 'Linux x86_64' ]]; then
@@ -24,6 +24,7 @@ exec 9>"$cache/verify.lock"
 flock -n 9 || { printf 'A verification is already running.\n' >&2; exit 1; }
 
 export ROLLBACK_JIRA_ISSUE=$1
+export ROLLBACK_VALIDATION_SCOPE=${2:-both}
 export ROLLBACK_VALIDATION_RUNTIME
 ROLLBACK_VALIDATION_RUNTIME=$(mktemp -d "$cache/run.XXXXXX")
 export GEM_HOME=${ROLLBACK_VALIDATION_GEMS:-"${XDG_CACHE_HOME:-$HOME/.cache}/rollback-planner/validation-gems"}

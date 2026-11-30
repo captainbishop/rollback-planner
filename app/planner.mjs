@@ -24,12 +24,13 @@ export function brokerLink(value, origin) {
   }
 }
 
-function getDeployments(rows, origin) {
-  if (!Array.isArray(rows) || rows.length !== 4) return null;
+function getDeployments(rows, origin, targetRoles) {
+  if (!Array.isArray(rows) || rows.length !== 2 + targetRoles.length) return null;
   const result = {};
   for (const service of orderOfRoles) {
     result[service] = {};
-    for (const role of ['current', 'target']) {
+    const states = targetRoles.includes(service) ? ['current', 'target'] : ['current'];
+    for (const role of states) {
       const matches = rows.filter(row => row?.service === service && row?.role === role);
       if (matches.length !== 1) return null;
       const { name, version, id, url } = matches[0];
@@ -39,7 +40,7 @@ function getDeployments(rows, origin) {
       result[service][role] = { name, version, id, url };
     }
     const { current, target } = result[service];
-    if (current.name !== target.name || current.version === target.version) return null;
+    if (target && (current.name !== target.name || current.version === target.version)) return null;
   }
   if (result.provider.current.name === result.consumer.current.name
     || new Set(rows.map(row => row.id)).size !== rows.length) return null;
@@ -72,9 +73,11 @@ function statusForSteps(steps) {
 
 export function selectRollbackScope(plan, scope, now = Date.now()) {
   if (plan.expiresAt && now >= plan.expiresAt) return unknownPlan('The evidence has expired. Collect a fresh report.');
-  if (scope === 'both' || !plan.orders.length) return plan;
+  if (!plan.orders.length) return plan;
+  if (scope === 'both') return plan.orders.length === 2 ? plan : unknownPlan('This report covers just one rollback target.');
   const order = plan.orders.find(candidate => candidate.steps[0]?.service === scope);
   if (!order) return unknownPlan('No rollback evidence is available for this service.');
+  if (order.steps.length === 1) return plan;
   const steps = [order.steps[0]];
   const status = statusForSteps(steps);
   return { ...plan, status, recommendedOrder: null, orders: [{ id: scope + '-only', status, steps }] };
@@ -84,12 +87,14 @@ function evaluateOrder(first, deployments, checks, origin, captured) {
   const second = first === 'provider' ? 'consumer' : 'provider';
   const intermediate = { provider: deployments.provider.current, consumer: deployments.consumer.current };
   intermediate[first] = deployments[first].target;
-  const final = { provider: deployments.provider.target, consumer: deployments.consumer.target };
   const steps = [
     { service: first, versions: intermediate, check: getCheck(checks, intermediate, origin, captured) },
-    { service: second, versions: final, check: getCheck(checks, final, origin, captured) },
   ];
-  return { id: first + '-first', status: statusForSteps(steps), steps };
+  if (deployments[second].target) {
+    const final = { provider: deployments.provider.target, consumer: deployments.consumer.target };
+    steps.push({ service: second, versions: final, check: getCheck(checks, final, origin, captured) });
+  }
+  return { id: first + (steps.length === 1 ? '-only' : '-first'), status: statusForSteps(steps), steps };
 }
 
 export function planRollback(evidence, now = Date.now()) {
@@ -108,18 +113,21 @@ export function planRollback(evidence, now = Date.now()) {
     || captured - now > clockSkew) return unknownPlan('The report capture time is invalid.');
   if (now - captured >= maxAge) return unknownPlan('The evidence has expired. Collect a fresh report.');
 
-  const deployments = getDeployments(evidence.deployments, origin);
+  const scope = evidence.scope === undefined ? 'both' : evidence.scope;
+  if (!['both', ...orderOfRoles].includes(scope)) return unknownPlan('The report does not specify a valid rollback scope.');
+  const targetRoles = scope === 'both' ? orderOfRoles : [scope];
+  const deployments = getDeployments(evidence.deployments, origin, targetRoles);
   if (!deployments || !Array.isArray(evidence.checks) || evidence.checks.length > 16) {
     return unknownPlan('The report has incomplete or invalid deployment records.');
   }
-  const orders = orderOfRoles.map(first => evaluateOrder(first, deployments, evidence.checks, origin, captured));
+  const orders = targetRoles.map(first => evaluateOrder(first, deployments, evidence.checks, origin, captured));
   const verified = orders.filter(order => order.status === 'verified');
   const status = verified.length ? 'verified'
     : orders.some(order => order.status === 'unknown') ? 'unknown' : 'conflict';
   const url = evidence.source.url;
   return {
     status,
-    recommendedOrder: verified.length === 1 ? verified[0].id : null,
+    recommendedOrder: orders.length === 2 && verified.length === 1 ? verified[0].id : null,
     deployments,
     environment: evidence.environment.name,
     capturedAt: evidence.capturedAt,
