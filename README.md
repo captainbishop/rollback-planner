@@ -2,6 +2,12 @@
   <a href="#try-it-in-jira"><img src="docs/banner.png" alt="Rollback Planner for Jira" width="100%"></a>
 </p>
 
+# Rollback Planner for Jira
+
+A release is breaking production. Two services depend on each other, and you can roll back only one at a time. If the first service rolls back to a version its peer cannot work with, the rollback can make the outage worse before the second step even starts.
+
+**Which service should go first?** Open Rollback Planner on the incident's Jira issue to see the published Pact contract checks for each step in both orders. If you're rolling back just one service, check its target against the version that's still running.
+
 <p align="center">
   <a href="manifest.yml"><img src="https://img.shields.io/badge/Atlassian-Forge-1868DB?style=flat-square" alt="Atlassian Forge manifest"></a>
   <a href="#try-it-in-jira"><img src="https://img.shields.io/badge/Jira-Cloud-1868DB?style=flat-square" alt="Jira Cloud installation"></a>
@@ -23,13 +29,9 @@
   <a href="#contributing">Contribute</a>
 </p>
 
-# Rollback Planner for Jira
-
-Two rollback orders can reach the same versions and pass through different intermediate states. Rollback Planner checks the published Pact results for each version pair and puts the comparison on the Jira issue where the responder is making the call.
-
 ## See a rollback check
 
-Open Policy Agent 0.37.2 rejects the newer Release Review policy with HTTP 400. Rolling back Release Review first puts the earlier policy in place while Open Policy Agent is still on its current version. The next step passes as well.
+In the live contract check, rolling back Open Policy Agent first leaves the newer Release Review policy running against Open Policy Agent 0.37.2, which rejects it with HTTP 400. Rolling back Release Review first installs the earlier policy while Open Policy Agent is still on its current version. That policy passes against both versions.
 
 | Rollback order | First step, with the peer still on its current version | Second step, with both on their targets |
 | --- | --- | --- |
