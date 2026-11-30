@@ -82,6 +82,9 @@ for ((attempt=0; attempt<120; attempt++)); do
     if curl -fsS --max-time 1 http://127.0.0.1:19294/diagnostic/status/heartbeat > /dev/null 2>&1; then
         NODE_EXTRA_CA_CERTS="$PWD/broker.crt" node "$validation_dir/verify-live.mjs"
         printf 'Report and Pact Broker records: %s/evidence\n' "$PWD"
+        if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+            printf 'evidence_dir=%s/evidence\n' "$PWD" >> "$GITHUB_OUTPUT"
+        fi
         exit 0
     fi
     sleep 0.5

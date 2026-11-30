@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { collectEvidence } from '../integration/pact-broker.mjs';
+import { reportSource } from '../integration/report-source.mjs';
 import { reportFilename } from '../app/jira-evidence.mjs';
 import { planRollback } from '../app/planner.mjs';
 
@@ -44,17 +44,11 @@ async function publishEvidence(report) {
 }
 
 async function run() {
-  const { GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_REPOSITORY, JIRA_ISSUE_KEY } = process.env;
+  const { JIRA_ISSUE_KEY } = process.env;
   if (!/^[A-Z][A-Z0-9_]{0,20}-[1-9]\d*$/.test(JIRA_ISSUE_KEY ?? '')) {
     throw new Error('Set JIRA_ISSUE_KEY to the Jira issue that will receive the report.');
   }
-  const source = GITHUB_RUN_ID && GITHUB_REPOSITORY
-    ? {
-        runId: GITHUB_RUN_ID + '-' + (GITHUB_RUN_ATTEMPT ?? '1'),
-        url: 'https://github.com/' + GITHUB_REPOSITORY + '/actions/runs/' + GITHUB_RUN_ID,
-      }
-    : { runId: 'cli-' + randomUUID(), url: null };
-  const evidence = await collectEvidence(process.env, JIRA_ISSUE_KEY, source);
+  const evidence = await collectEvidence(process.env, JIRA_ISSUE_KEY, reportSource('cli'));
   const plan = planRollback(evidence);
   if (!plan.orders.length) {
     throw new Error(plan.reason);

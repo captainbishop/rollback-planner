@@ -3,11 +3,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { createServer as createTlsServer } from 'node:https';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { appendFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { collectEvidence } from '../integration/pact-broker.mjs';
+import { reportSource } from '../integration/report-source.mjs';
 import { planRollback, selectRollbackScope } from '../app/planner.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -159,7 +160,7 @@ async function collectReport(environmentId) {
       PACT_ENVIRONMENT_ID: environmentId,
       PACT_CONSUMER: consumerName, PACT_PROVIDER: providerName,
       PACT_CONSUMER_TARGET: consumers[0].digest, PACT_PROVIDER_TARGET: providers[0].digest,
-    }, issueKey, { runId: 'local-pact-' + randomUUID(), url: null });
+    }, issueKey, reportSource('local-pact'));
     const plan = planRollback(report);
     assert.equal(plan.recommendedOrder, 'consumer-first');
     assert.deepEqual(plan.orders.map(order => order.status), ['conflict', 'verified']);
@@ -190,6 +191,20 @@ async function collectReport(environmentId) {
       await writeFile(file, JSON.stringify({ url, document }, null, 2));
     }
     await writeFile(join(output, 'rollback-evidence.json'), JSON.stringify(report, null, 2));
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const rows = plan.orders.map(order => {
+        const [first, second] = order.steps;
+        const service = first.versions[first.service].name;
+        return '| ' + service + ' first | ' + first.check.result + ' | ' + second.check.result + ' |';
+      });
+      await appendFile(process.env.GITHUB_STEP_SUMMARY, [
+        '## Rollback contract results', '',
+        '| Rollback order | First step | Second step |', '| --- | --- | --- |', ...rows, '',
+        'The first-step result also applies when only that service is rolled back.', '',
+        'Report for `' + issueKey + '`. Valid until **' + new Date(plan.expiresAt).toISOString() + '**.',
+        'Download the evidence archive from this run for the report and its Pact Broker records.', '',
+      ].join('\n'));
+    }
     console.log('The Rollback Planner collector confirmed the recorded pairings and selected Release Review first.');
   } finally {
     await new Promise(resolve => proxy.close(resolve));
