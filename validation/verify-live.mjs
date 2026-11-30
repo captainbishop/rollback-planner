@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { collectEvidence } from '../integration/pact-broker.mjs';
-import { planRollback } from '../app/planner.mjs';
+import { planRollback, selectRollbackScope } from '../app/planner.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pact = join(root, 'node_modules/@pact-foundation/pact-cli/bin/pact.js');
@@ -163,6 +163,16 @@ async function collectReport(environmentId) {
     const plan = planRollback(report);
     assert.equal(plan.recommendedOrder, 'consumer-first');
     assert.deepEqual(plan.orders.map(order => order.status), ['conflict', 'verified']);
+    for (const [role, expected] of [['consumer', 'pass'], ['provider', 'fail']]) {
+      const single = selectRollbackScope(plan, role);
+      assert.equal(single.orders.length, 1);
+      const [step] = single.orders[0].steps;
+      assert.equal(single.orders[0].steps.length, 1);
+      assert.equal(step.check.result, expected);
+      assert.equal(step.versions[role].version, plan.deployments[role].target.version);
+      const held = role === 'consumer' ? 'provider' : 'consumer';
+      assert.equal(step.versions[held].version, plan.deployments[held].current.version);
+    }
     assert.equal(plan.orders.flatMap(order => order.steps).every(step => Boolean(step.check.url)), true);
     const links = new Set([...report.deployments, ...report.checks].map(record => record.url));
     for (const url of links) {

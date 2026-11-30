@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.png" alt="Rollback Planner for Jira" width="100%" /></p>
 
 <p align="center">
-  <a href="#connect-a-live-environment">Connect an environment</a> ·
+  <a href="#assess-a-rollback">Use the planner</a> ·
   <a href="docs/jira-setup.md#reproduce-the-codegeist-demo">Reproduce the demo</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="docs/jira-setup.md">Jira setup</a> ·
@@ -10,7 +10,18 @@
 
 # Rollback Planner for Jira
 
-An incident responder compares two rollback orders in a Jira issue. Each step identifies the exact versions, shows the published contract result and links to the verification and deployment records.
+Rollback Planner helps a responder decide which service to roll back from inside a Jira issue. It reads recorded deployments and Pact contract checks for the versions that would run together.
+
+## Assess a rollback
+
+Open **Rollback Planner** on an issue with a fresh report from the site's trusted publisher. Use **Rollback scope** to choose the question:
+
+- **Both services** compares both sequences. When exactly one passes every contract check, the panel shows it first and explains what happened in the reverse sequence.
+- **One service only** checks that service's target version against the other service's current deployment. The version table shows which deployment stays in place.
+
+Expand **View step evidence** for full version identifiers and source records. The expiry time above the assessment tells you when to collect another report.
+
+![Rollback Planner comparing both sequences using a local Pact Broker verification run](docs/rollback-panel.png)
 
 ## Connect a live environment
 

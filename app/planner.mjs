@@ -62,6 +62,22 @@ function getCheck(checks, versions, origin, captured) {
   return { result, url, verifiedAt, detail };
 }
 
+function statusForSteps(steps) {
+  if (steps.some(step => step.check.result === 'fail')) return 'conflict';
+  if (steps.some(step => step.check.result === 'unknown')) return 'unknown';
+  return 'verified';
+}
+
+export function selectRollbackScope(plan, scope, now = Date.now()) {
+  if (plan.expiresAt && now >= plan.expiresAt) return unknownPlan('The evidence has expired. Collect a fresh report.');
+  if (scope === 'both' || !plan.orders.length) return plan;
+  const order = plan.orders.find(candidate => candidate.steps[0]?.service === scope);
+  if (!order) return unknownPlan('No rollback evidence is available for this service.');
+  const steps = [order.steps[0]];
+  const status = statusForSteps(steps);
+  return { ...plan, status, recommendedOrder: null, orders: [{ id: scope + '-only', status, steps }] };
+}
+
 function evaluateOrder(first, deployments, checks, origin, captured) {
   const second = first === 'provider' ? 'consumer' : 'provider';
   const intermediate = { provider: deployments.provider.current, consumer: deployments.consumer.current };
@@ -71,10 +87,7 @@ function evaluateOrder(first, deployments, checks, origin, captured) {
     { service: first, versions: intermediate, check: getCheck(checks, intermediate, origin, captured) },
     { service: second, versions: final, check: getCheck(checks, final, origin, captured) },
   ];
-  let status = 'verified';
-  if (steps.some(step => step.check.result === 'fail')) status = 'conflict';
-  else if (steps.some(step => step.check.result === 'unknown')) status = 'unknown';
-  return { id: first + '-first', status, steps };
+  return { id: first + '-first', status: statusForSteps(steps), steps };
 }
 
 export function planRollback(evidence, now = Date.now()) {

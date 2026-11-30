@@ -14,7 +14,7 @@ Use a Jira test issue where the configured publisher can add attachments and the
    forge login
    ```
 
-3. Run `forge register "Rollback Planner"` in the project root. Register a new app once for your developer space. The command replaces the example app ID in `manifest.yml`.
+3. The manifest contains the registered Rollback Planner app ID. Maintainers with access to that app can deploy directly. To deploy an independent copy under your own developer account, run `forge register "Rollback Planner"` once in your copy.
 4. Deploy and install Rollback Planner on your Jira Cloud site.
 
    ```sh
@@ -42,6 +42,8 @@ bash validation/run.sh YOUR-123
 Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
 
 The newer Release Review policy is rejected by Open Policy Agent 0.37.2. The earlier Release Review policy passes against both Open Policy Agent releases. The panel recommends **Release Review first**. The output directory includes the actual Pact Broker deployment and verification responses in `records/`. Broker links in the local demo refer to the test runner's local broker. Use the exported responses to inspect the records after the runner exits.
+
+Change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. Changing scope only reads the existing report.
 
 ## Connect Pact Broker and Jira
 
