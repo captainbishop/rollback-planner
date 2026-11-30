@@ -1,75 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 455.703 603.4" width="455.703" height="603.4" style="--bg:#f3f1ec;--fg:#1f1e1c;--line:#646b88;--accent:#3a4fd1;--muted:#565b64;background:var(--bg)">
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
-  text { font-family: 'Inter', system-ui, sans-serif; }
-  svg {
-    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
-    --_text:          var(--fg);
-    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
-    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
-    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
-    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
-    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
-    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
-    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
-    --_group-fill:    var(--bg);
-    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
-    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
-    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
-  }
-</style>
-<defs>
-  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
-    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
-  </marker>
-  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
-    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
-  </marker>
-</defs>
-<polyline class="edge" data-from="broker" data-to="collector" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Deployments and contract checks" points="219.14475,68.9 219.14475000000002,173.2" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="collector" data-to="attachment" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Attach report to issue" points="191.65208333333334,210.10000000000002 191.65208333333334,240.10000000000002 115.219,240.10000000000002 115.219,314.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="collector" data-to="storage" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher uploads report" points="246.63741666666667,210.10000000000002 246.63741666666667,240.10000000000002 323.07050000000004,240.10000000000002 323.07050000000004,314.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="attachment" data-to="resolver" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="115.219,351.30000000000007 115.219,372.30000000000007 219.14475,372.30000000000007 219.14475,393.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="storage" data-to="resolver" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="323.0705,351.30000000000007 323.0705,372.30000000000007 219.14475,372.30000000000007 219.14475,393.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="resolver" data-to="panel" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Issue access, publisher and freshness checked" points="219.14475,430.2 219.14475,534.5" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<g class="edge-label" data-from="broker" data-to="collector" data-label="Deployments and contract checks">
-  <rect x="130.64475000000002" y="105.9" width="176.24800000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="218.76875000000004" y="121.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Deployments and contract checks</text>
-</g>
-<g class="edge-label" data-from="collector" data-to="attachment" data-label="Attach report to issue">
-  <rect x="56.718999999999994" y="247.1" width="116.84800000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="115.14300000000001" y="262.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Attach report to issue</text>
-</g>
-<g class="edge-label" data-from="collector" data-to="storage" data-label="Publisher uploads report">
-  <rect x="255.07050000000007" y="247.1" width="135.262" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="322.70150000000007" y="262.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Publisher uploads report</text>
-</g>
-<g class="edge-label" data-from="resolver" data-to="panel" data-label="Issue access, publisher and freshness checked">
-  <rect x="97.14474999999999" y="467.20000000000005" width="243.96400000000006" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="219.12675000000002" y="482.35" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Issue access, publisher and freshness checked</text>
-</g>
-<g class="node" data-id="broker" data-label="Pact Broker" data-shape="rectangle">
-  <rect x="162.23125000000002" y="32" width="113.827" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="219.14475000000002" y="50.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pact Broker</text>
-</g>
-<g class="node" data-id="collector" data-label="CI evidence collector" data-shape="rectangle">
-  <rect x="136.66675" y="173.2" width="164.95600000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="219.14475000000002" y="191.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">CI evidence collector</text>
-</g>
-<g class="node" data-id="attachment" data-label="Jira issue attachment" data-shape="rectangle">
-  <rect x="32" y="314.40000000000003" width="166.438" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="115.219" y="332.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Jira issue attachment</text>
-</g>
-<g class="node" data-id="storage" data-label="Forge issue report storage" data-shape="rectangle">
-  <rect x="222.438" y="314.40000000000003" width="201.26500000000001" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="323.0705" y="332.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Forge issue report storage</text>
-</g>
-<g class="node" data-id="resolver" data-label="Forge resolver and rollback planner" data-shape="rectangle">
-  <rect x="90.72475" y="393.3" width="256.84" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="219.14475" y="411.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Forge resolver and rollback planner</text>
-</g>
-<g class="node" data-id="panel" data-label="Jira issue panel" data-shape="rectangle">
-  <rect x="150.74575" y="534.5" width="136.798" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="219.14475" y="552.95" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Jira issue panel</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 612" role="img" aria-labelledby="diagram-title diagram-description">
+  <title id="diagram-title">Rollback Planner evidence flow</title>
+  <desc id="diagram-description">The collector queries Pact Broker and creates a report for one Jira issue. Team CI can attach it to the issue, or the trusted publisher can upload it into Forge storage. The resolver checks issue access and selects the newest trusted report. The planner checks the issue key and report freshness before the panel displays the rollback assessment and source records.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#4d5a9e"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: Inter, "Segoe UI", sans-serif; fill: #24232b; }
+    .paper { fill: #f3f1ec; }
+    .band { fill: #f9f7f2; stroke: #ded9ce; }
+    .label { font-size: 15px; font-weight: 700; letter-spacing: 1.6px; fill: #424d82; }
+    .card { fill: #fffefa; stroke: #d5d1c9; }
+    .report { fill: #eaedff; stroke: #b7bfed; }
+    .panel { fill: #384bbd; }
+    .heading { font-size: 22px; font-weight: 700; }
+    .detail { font-size: 17px; fill: #4e5160; }
+    .file { font-family: Consolas, monospace; font-size: 17px; fill: #39498f; }
+    .light { fill: #fff; }
+    .light-detail { font-size: 17px; fill: #f0f2ff; }
+    .connector { fill: none; stroke: #4d5a9e; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <rect class="paper" width="1120" height="612" rx="20"/>
+  <rect class="band" x="24" y="24" width="1072" height="160" rx="13"/>
+  <rect class="band" x="24" y="226" width="1072" height="160" rx="13"/>
+  <rect class="band" x="24" y="428" width="1072" height="160" rx="13"/>
+
+  <g class="connectors">
+    <path class="connector" d="M 372 116 H 391" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 726 116 H 745" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 913 166 V 204 H 313 V 267" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 807 204 V 267" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 313 368 V 407"/>
+    <path class="connector" d="M 807 368 V 407 H 206 V 469" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 372 520 H 391" marker-end="url(#arrow)"/>
+    <path class="connector" d="M 726 520 H 745" marker-end="url(#arrow)"/>
+    <circle cx="807" cy="204" r="3.5" fill="#4d5a9e"/>
+    <circle cx="313" cy="407" r="3.5" fill="#4d5a9e"/>
+  </g>
+
+  <g aria-label="Evidence collection">
+    <text class="label" x="42" y="54">EVIDENCE COLLECTION</text>
+    <g transform="translate(42 66)">
+      <rect class="card" width="328" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Pact Broker</text>
+      <text class="detail" x="18" y="56">Current and target deployments</text>
+      <text class="detail" x="18" y="78">Published contract results</text>
+    </g>
+    <g transform="translate(396 66)">
+      <rect class="card" width="328" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Evidence collector</text>
+      <text class="detail" x="18" y="56">Checks the three version pairs</text>
+      <text class="detail" x="18" y="78">Rechecks current deployments</text>
+    </g>
+    <g transform="translate(750 66)">
+      <rect class="report" width="328" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Issue-bound report</text>
+      <text class="file" x="18" y="56">rollback-evidence.json</text>
+      <text class="detail" x="18" y="78">Capture time and record references</text>
+    </g>
+  </g>
+
+  <g aria-label="Publishing routes">
+    <text class="label" x="42" y="256">PUBLISHING ROUTES</text>
+    <g transform="translate(100 268)">
+      <rect class="card" width="426" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Jira attachment</text>
+      <text class="detail" x="18" y="56">Team CI attaches the report to the issue</text>
+      <text class="detail" x="18" y="78">Jira records the attachment author</text>
+    </g>
+    <g transform="translate(594 268)">
+      <rect class="card" width="426" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Forge storage</text>
+      <text class="detail" x="18" y="56">The trusted publisher uploads in the panel</text>
+      <text class="detail" x="18" y="78">Forge checks Jira upload permissions</text>
+    </g>
+  </g>
+
+  <g aria-label="Jira assessment">
+    <text class="label" x="42" y="458">JIRA ASSESSMENT</text>
+    <g transform="translate(42 470)">
+      <rect class="card" width="328" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Forge resolver</text>
+      <text class="detail" x="18" y="56">Checks the viewer's issue access</text>
+      <text class="detail" x="18" y="78">Selects the latest trusted report</text>
+    </g>
+    <g transform="translate(396 470)">
+      <rect class="card" width="328" height="100" rx="9"/>
+      <text class="heading" x="18" y="30">Rollback planner</text>
+      <text class="detail" x="18" y="56">Enforces the 30-minute window</text>
+      <text class="detail" x="18" y="78">Evaluates each version pair</text>
+    </g>
+    <g transform="translate(750 470)">
+      <rect class="panel" width="328" height="100" rx="9"/>
+      <text class="heading light" x="18" y="30">Jira issue panel</text>
+      <text class="light-detail" x="18" y="56">Both orders or one service</text>
+      <text class="light-detail" x="18" y="78">Step results and source records</text>
+    </g>
+  </g>
 </svg>

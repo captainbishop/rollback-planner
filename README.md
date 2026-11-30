@@ -57,11 +57,13 @@ A passing result covers the published contract for those versions. The responder
 
 ## Architecture
 
-[![Pact Broker supplies deployment and verification records to the collector. A Jira attachment or a publisher upload supplies the report to Forge. The Jira issue panel shows the assessment.](docs/architecture.png)](docs/architecture.svg)
+[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/architecture.png)](docs/architecture.svg)
 
-[Full-size diagram](docs/architecture.svg) · [Mermaid source](docs/architecture.mmd)
+[Full-size diagram](docs/architecture.svg) · [Mermaid flow](docs/architecture.mmd)
 
-The collector reads current and previous deployments, then queries the verification matrix for each exact pair. It reads the current deployments again before writing the report so a change during collection fails the run. The Forge resolver checks the viewer's issue access and selects the latest report from the configured publisher.
+- **Collect.** The collector checks each target against the peer's current version, then checks both targets together. It reads the current deployments again and stops if either changed during collection. [Pact Broker client](integration/pact-broker.mjs)
+- **Publish.** Team CI can attach the issue-bound report to Jira. The configured publisher can also upload it in the panel, which checks the account's Jira issue and attachment permissions before saving the report in Forge. [Jira and CI setup](docs/jira-setup.md)
+- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then evaluates both orders from the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Rollback planner](app/planner.mjs)
 
 ## Technology stack
 

@@ -1,7 +1,16 @@
-flowchart TD
-    broker["Pact Broker"] -->|Deployments and contract checks| collector["CI evidence collector"]
-    collector -->|Attach report to issue| attachment["Jira issue attachment"]
-    collector -->|Publisher uploads report| storage["Forge issue report storage"]
-    attachment --> resolver["Forge resolver and rollback planner"]
+flowchart TB
+    broker["Pact Broker<br/>Deployment records and contract results"]
+    collector["Evidence collector<br/>Checks three version pairs and rechecks current deployments"]
+    report["Issue-bound report<br/>Capture time and record references"]
+    attachment["Jira attachment<br/>Team CI publishes to the issue"]
+    storage["Forge storage<br/>Trusted publisher uploads through the panel"]
+    resolver["Forge resolver<br/>Checks viewer access and selects the latest trusted report"]
+    planner["Rollback planner<br/>Enforces the 30-minute window and evaluates each version pair"]
+    panel["Jira issue panel<br/>Both orders or one service, with step results and source records"]
+
+    broker --> collector --> report
+    report --> attachment
+    report --> storage
+    attachment --> resolver
     storage --> resolver
-    resolver -->|Issue access, publisher and freshness checked| panel["Jira issue panel"]
+    resolver --> planner --> panel
