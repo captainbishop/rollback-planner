@@ -1,3 +1,5 @@
+import { recordArchive } from './record-archive.mjs';
+
 const orderOfRoles = ['provider', 'consumer'];
 const maxAge = 30 * 60 * 1000;
 const clockSkew = 60 * 1000;
@@ -104,7 +106,7 @@ export function planRollback(evidence, now = Date.now()) {
   const captured = Date.parse(evidence.capturedAt);
   if (!Number.isFinite(captured) || new Date(captured).toISOString() !== evidence.capturedAt
     || captured - now > clockSkew) return unknownPlan('The report capture time is invalid.');
-  if (now - captured > maxAge) return unknownPlan('The evidence has expired. Collect a fresh report.');
+  if (now - captured >= maxAge) return unknownPlan('The evidence has expired. Collect a fresh report.');
 
   const deployments = getDeployments(evidence.deployments, origin);
   if (!deployments || !Array.isArray(evidence.checks) || evidence.checks.length > 16) {
@@ -125,6 +127,7 @@ export function planRollback(evidence, now = Date.now()) {
     source: {
       runId: evidence.source.runId,
       url: typeof url === 'string' && runUrlPattern.test(url) ? url : null,
+      archive: recordArchive(evidence, deployments, orders),
     },
     orders,
   };

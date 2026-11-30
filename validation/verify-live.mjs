@@ -10,6 +10,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { collectEvidence } from '../integration/pact-broker.mjs';
 import { reportSource } from '../integration/report-source.mjs';
 import { planRollback, selectRollbackScope } from '../app/planner.mjs';
+import { parseReportUpload } from '../app/jira-evidence.mjs';
+import { archiveRecordPath } from '../app/record-archive.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pact = join(root, 'node_modules/@pact-foundation/pact-cli/bin/pact.js');
@@ -176,6 +178,8 @@ async function collectReport(environmentId) {
     }
     assert.equal(plan.orders.flatMap(order => order.steps).every(step => Boolean(step.check.url)), true);
     const links = new Set([...report.deployments, ...report.checks].map(record => record.url));
+    report.source.archive = 'pact-records-v1';
+    report.records = {};
     for (const url of links) {
       const path = new URL(url).pathname;
       const response = await fetch(broker + path, {
@@ -185,12 +189,24 @@ async function collectReport(environmentId) {
       });
       assert.equal(response.ok, true, 'Could not export Pact Broker record ' + path);
       const document = await response.json();
-      // Use a digest of the original URL as the filename for the unmodified record.
-      const file = join(output, 'records', sha256(Buffer.from(url)).slice(7) + '.json');
+      report.records[url] = document;
+      const file = join(output, await archiveRecordPath(url));
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, JSON.stringify({ url, document }, null, 2));
     }
-    await writeFile(join(output, 'rollback-evidence.json'), JSON.stringify(report, null, 2));
+    const contents = JSON.stringify(report, null, 2);
+    const upload = parseReportUpload(contents, issueKey);
+    assert.ok(upload.report, upload.error);
+    const { source } = planRollback(upload.report);
+    const rejected = report.checks.find(check => check.result === 'fail');
+    assert.ok(source.archive[rejected.url].testResults.some(test => test.success === false
+      && test.mismatches?.some(mismatch => mismatch.attribute === 'status' && mismatch.description === 'expected 200 but was 400')));
+    assert.equal(links.size, 7);
+    for (const url of links) {
+      const file = join(output, 'records', sha256(Buffer.from(url)).slice(7) + '.json');
+      assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { url, document: source.archive[url] });
+    }
+    await writeFile(join(output, 'rollback-evidence.json'), contents);
     if (process.env.GITHUB_STEP_SUMMARY) {
       const rows = plan.orders.map(order => {
         const [first, second] = order.steps;

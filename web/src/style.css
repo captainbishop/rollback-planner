@@ -102,6 +102,14 @@ button:disabled { opacity: .62; cursor: wait; }
 .pair { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 code, dd { font-family: var(--mono); font-size: .94em; }
 .proof { margin-top: 3px; font-size: 13px; }
+.archive-hint { margin: 4px 0; color: var(--muted); }
+.mismatch { color: var(--fail); font-family: var(--mono); }
+.deployment-id, .record-path { display: block; }
+.saved-record summary { font-family: Inter, "Segoe UI", sans-serif; }
+.saved-record pre {
+  margin: 4px 0 8px; padding: 9px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 summary { width: fit-content; padding: 4px 0; color: var(--link); font-weight: 580; cursor: pointer; }
 dl { margin: 5px 0 0; padding: 9px 12px; border-inline-start: 2px solid var(--line); background: var(--canvas); }
 dt { color: var(--muted); margin-top: 7px; font-size: 12px; }

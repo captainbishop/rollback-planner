@@ -53,7 +53,7 @@ bash validation/run.sh YOUR-123
 
 Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
 
-The newer Release Review policy is rejected by Open Policy Agent 0.37.2. The earlier Release Review policy passes against both Open Policy Agent releases. The panel recommends **Release Review first**. The output directory includes the actual Pact Broker deployment and verification responses in `records/`. Broker links in the local demo refer to the test runner's local broker. Use the exported responses to inspect the records after the runner exits.
+Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first**. Expand **View step evidence** on the failed step to read the mismatch. **View Pact verification** opens the captured response inside Jira. Each service also has a deployment record. The same documents are available in `records/` after the runner exits.
 
 Change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. Changing scope only reads the existing report.
 
@@ -84,7 +84,7 @@ For automated publishing, the Jira attachment author identifies the trusted sour
 
 - In Pact Broker, confirm the two current deployments and the two historical rollback versions.
 - Publish a report and open **Rollback Planner** on the matching Jira issue. Confirm each result matches the published Pact verification for that exact consumer–provider pair.
-- Expand **View step evidence** and follow the deployment and verification links to the original records.
+- Expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier includes copies in the report. For earlier demo reports, the panel names the files to open in the evidence archive.
 - In a Jira issue without a report from the trusted CI account, confirm the panel shows **Unknown**.
 
 If you distribute your own copy, deploy it to the production Forge environment and enable [Forge app sharing](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app). Test that installation link on a second Jira site and configure the publisher for that site.

@@ -1,4 +1,5 @@
 import { selectRollbackScope, unknownPlan } from '../../app/planner.mjs';
+import { archiveRecordPath } from '../../app/record-archive.mjs';
 
 const field = id => document.getElementById(id);
 const scope = field('scope');
@@ -35,19 +36,59 @@ function version(record) {
   return code;
 }
 
-function evidenceDetails({ check, versions }) {
+function recordView(url, archive, linkLabel, savedLabel) {
+  if (!archive) return sourceLink(linkLabel + ' ↗', url);
+  const doc = archive[url];
+  if (doc) {
+    const details = element('details', 'saved-record');
+    details.append(element('summary', '', savedLabel));
+    details.addEventListener('toggle', () => {
+      if (!details.open || details.querySelector('pre')) return;
+      const formatted = JSON.stringify(doc, null, 2);
+      details.append(element('pre', '', formatted.length <= 64_000 ? formatted : JSON.stringify(doc)));
+    });
+    return details;
+  }
+  const path = element('code', 'record-path', 'Locating archive file…');
+  archiveRecordPath(url).then(file => { path.textContent = file; }).catch(() => {
+    path.textContent = 'Look up this source URL in the archive: ' + url;
+  });
+  return path;
+}
+
+function evidenceDetails({ check, versions }, source) {
   const details = element('details', 'proof');
   details.append(element('summary', '', 'View step evidence'));
   const records = element('dl');
+  const archive = source.archive;
+  const urls = [check.url, versions.consumer.url, versions.provider.url].filter(Boolean);
+  if (archive && urls.some(url => !archive[url])) {
+    const hint = element('p', 'archive-hint');
+    if (source.url) {
+      const attempt = source.runId.match(/^(\d+)-(\d+)$/);
+      const name = attempt ? 'rollback-evidence-' + attempt[2] : 'the evidence archive';
+      hint.append('Download ' + name + ' from ', sourceLink('the CI run ↗', source.url), ' and open the files listed below.');
+    } else {
+      hint.textContent = 'Open the listed files in the evidence folder printed by the verification runner.';
+    }
+    details.append(hint);
+  }
   if (check.url) {
     const value = element('dd');
-    value.append(sourceLink('Open Pact verification ↗', check.url));
+    const results = archive?.[check.url]?.testResults;
+    if (check.result === 'fail' && Array.isArray(results)) {
+      const mismatch = results.filter(test => test?.success === false && Array.isArray(test.mismatches))
+        .flatMap(test => test.mismatches).find(item => typeof item?.description === 'string' && item.description.trim());
+      if (mismatch) value.append(element('p', 'mismatch', mismatch.description));
+    }
+    value.append(recordView(check.url, archive, 'Open Pact verification', 'View Pact verification'));
     records.append(element('dt', '', 'Verified ' + new Date(check.verifiedAt).toLocaleString()), value);
   }
   for (const role of ['consumer', 'provider']) {
     const record = versions[role];
     const link = element('dd');
-    link.append(sourceLink(record.id + ' ↗', record.url));
+    if (archive) link.append(element('span', 'deployment-id', record.id));
+    link.append(recordView(record.url, archive, record.id, 'View ' + record.name + ' deployment'));
     records.append(element('dt', '', record.name + ' deployment'), link,
       element('dt', '', record.name + ' version'), element('dd', '', record.version));
   }
@@ -55,7 +96,7 @@ function evidenceDetails({ check, versions }) {
   return details;
 }
 
-function orderCard(order) {
+function orderCard(order, source) {
   const first = order.steps[0];
   const solo = order.steps.length === 1;
   const card = element('article', 'order ' + order.status);
@@ -73,7 +114,7 @@ function orderCard(order) {
     pair.append(versions.consumer.name + ' ', version(versions.consumer), ' × ', versions.provider.name + ' ', version(versions.provider));
     body.append(heading, pair);
     if (check.result === 'unknown') body.append(element('p', 'pair', check.detail));
-    body.append(evidenceDetails(step));
+    body.append(evidenceDetails(step, source));
     row.append(body);
     steps.append(row);
   }
@@ -153,7 +194,7 @@ function draw() {
   }
   const ordered = [...plan.orders].sort((a, b) => Number(b.id === plan.recommendedOrder) - Number(a.id === plan.recommendedOrder));
   field('comparison-title').textContent = selected === 'both' ? 'Compare rollback orders' : 'Rollback step';
-  field('orders').replaceChildren(...ordered.map(orderCard));
+  field('orders').replaceChildren(...ordered.map(order => orderCard(order, plan.source)));
   field('deployments').replaceChildren(...(hasEvidence ? [deploymentTable(plan.deployments, selected)] : []));
   field('deadline').textContent = hasEvidence ? 'Evidence expires at ' + new Date(plan.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const source = field('source');
@@ -180,4 +221,6 @@ export function setPlan(plan) {
 }
 
 scope.addEventListener('change', draw);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && snapshot?.expiresAt <= Date.now()) draw();
+});
