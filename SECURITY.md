@@ -1,0 +1,11 @@
+# Reporting a security issue
+
+Contact the app operator privately using the support contact shown on the [Atlassian installation page](README.md#try-it-in-jira). Include the affected version, the action you took, and the access or result you expected. Redact account identifiers, tokens and customer deployment records.
+
+## How the app handles evidence
+
+Jira site administrators choose the publisher. The panel checks the signed-in user's issue access. A manual upload also requires the configured publisher account and permission to add attachments to that issue. Reports are bound to the Jira issue key and expire for decisions 30 minutes after capture.
+
+The app trusts the configured publisher to supply accurate reports. The collector reads the original deployment and contract records from Pact Broker. A user following an evidence link is subject to the access controls of the system hosting that record.
+
+The [privacy policy](https://gist.github.com/captainbishop/f0a5ede4d4183a55ac90ffbada1c1773) explains Forge storage, retention and how to request help with data.

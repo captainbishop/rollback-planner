@@ -1,8 +1,10 @@
 # Run Rollback Planner in Jira Cloud
 
-Use a Jira test issue where the configured publisher can add attachments and the reviewer can view the issue. Choose a Pact Broker environment with real deployments recorded by your CI pipeline. The collector reads the broker and writes one Jira attachment when automated publishing is enabled.
+Use a Jira test issue where the configured publisher can add attachments and the reviewer can view the issue. For the included demo, GitHub or the local verification runner starts a Pact Broker. To connect your team's deployments, use an environment recorded by your CI pipeline.
 
 ## Install the Forge app
+
+To use the published app, follow [Try it in Jira](../README.md#try-it-in-jira) and continue to **Choose a report publisher** below. The steps in this section are for deploying from source.
 
 1. Use a Forge-supported Node.js version. On Node 24, Forge CLI 16 requires 24.22.1 or newer.
 2. Install the project and Forge CLI, then sign in locally with your Atlassian account. On the [Atlassian API tokens page](https://id.atlassian.com/manage-profile/security/api-tokens), create a token with scopes and select **Forge**. Enter it at the Forge CLI prompt.
@@ -32,6 +34,16 @@ Use a Jira test issue where the configured publisher can add attachments and the
 The publisher setting applies to the current Jira site. In older development installs, the `TRUSTED_CI_ACCOUNT_ID` environment variable is used until an administrator saves a publisher.
 
 ## Reproduce the Codegeist demo
+
+### Run it on GitHub
+
+Open **Actions → Verify rollback checks** to inspect a completed run. The summary shows the actual contract outcome for each step. Its evidence archive contains `rollback-evidence.json` and the original Pact Broker responses in `records/`. Signing in to GitHub lets you download the archive.
+
+To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and start the run. The key appears in the run summary and report. The workflow starts its own Pact Broker and runs both Open Policy Agent releases.
+
+Download and unzip the evidence archive. Open **Rollback Planner** on the matching Jira issue as its configured publisher, select **Upload report**, and choose `rollback-evidence.json` before the expiry time in the run summary. The panel's **Open CI run** link opens the run that produced the report. Automatic checks use `VERIFY-1` as their report key.
+
+### Run it locally
 
 On x86-64 Linux or Ubuntu on WSL, use Node.js 24, npm, Ruby 3.3 with RubyGems and development headers, a C build toolchain, OpenSSL, and curl. The verification runner installs Pact, runs an isolated Pact Broker, and downloads the two checksum-pinned Open Policy Agent releases.
 
@@ -75,4 +87,4 @@ For automated publishing, the Jira attachment author identifies the trusted sour
 - Expand **View step evidence** and follow the deployment and verification links to the original records.
 - In a Jira issue without a report from the trusted CI account, confirm the panel shows **Unknown**.
 
-Deploy the verified app to the production Forge environment. Enable [Forge app sharing](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) to create a judge installation link. Verify the link and configure the publisher in a separate sandbox before recording the Codegeist submission.
+If you distribute your own copy, deploy it to the production Forge environment and enable [Forge app sharing](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app). Test that installation link on a second Jira site and configure the publisher for that site.
