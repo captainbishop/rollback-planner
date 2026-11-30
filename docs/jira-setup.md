@@ -53,7 +53,7 @@ bash validation/run.sh YOUR-123
 
 Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
 
-Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first**. Expand **View step evidence** on the failed step to read the mismatch. **View Pact verification** opens the captured response inside Jira. Each service also has a deployment record. The same documents are available in `records/` after the runner exits.
+Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first** and shows the expected and actual HTTP status codes for the failed step. Expand **View step evidence** and select **View Pact verification** to read the captured response inside Jira. The verification and deployment records are also available in `records/` after the runner exits.
 
 With the default report, change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. To generate a report that covers just one service, append `consumer` or `provider` to the command above. The panel opens to that service.
 
@@ -79,6 +79,8 @@ Run **Rollback evidence** from the trusted workflow branch. Supply the Jira issu
 For a local CI operator, set `JIRA_ISSUE_KEY` and set `PACT_CONSUMER_TARGET`, `PACT_PROVIDER_TARGET`, or both. Run `npm run evidence` to query the broker and inspect the results. Run `npm run evidence -- --publish` to collect again and attach the resulting report directly to that Jira issue.
 
 For automated publishing, the Jira attachment author identifies the trusted source. A report uploaded through the panel is stored by the app and is visible to Jira users who can view the issue. Rollback Planner uses the latest upload from the site's trusted publisher, checks that the report belongs to the issue, and expires it 30 minutes after capture.
+
+When Pact records an HTTP status mismatch, the collector can include the expected and actual status codes in the Jira report. The full team verification stays in Pact Broker and opens from **View step evidence**.
 
 ## Get a fresh report
 

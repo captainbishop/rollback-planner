@@ -1,3 +1,5 @@
+import { matchesVerification } from './pact-verification.mjs';
+
 // Earlier validation reports shipped the records beside the report, without an archive marker.
 function legacyArchive(evidence) {
   return evidence.source.origin === 'https://127.0.0.1:19443'
@@ -38,9 +40,7 @@ export function recordArchive(evidence, deployments, orders) {
       if (!check.url) continue;
       const doc = copies[check.url];
       include(check.url, 'check/' + versions.consumer.version + '/' + versions.provider.version, doc,
-        doc?.providerName === versions.provider.name && doc.providerApplicationVersion === versions.provider.version
-        && doc.success === (check.result === 'pass') && typeof doc.verificationDate === 'string'
-        && Date.parse(doc.verificationDate) === Date.parse(check.verifiedAt) && sameVerification(doc, check.url));
+        matchesVerification(doc, versions.provider, check));
     }
   }
   return archive;
@@ -49,18 +49,6 @@ export function recordArchive(evidence, deployments, orders) {
 function withinDepth(value, depth = 0) {
   if (!value || typeof value !== 'object') return true;
   return depth < 24 && Object.values(value).every(child => withinDepth(child, depth + 1));
-}
-
-function sameVerification(doc, url) {
-  // Some brokers return a canonical self link without the consumer-version metadata segment.
-  const originalPath = new URL(url).pathname;
-  const canonicalPath = originalPath.replace(/\/metadata\/[^/]+(?=\/verification-results\/)/, '');
-  try {
-    const path = new URL(doc._links?.self?.href).pathname;
-    return path === originalPath || path === canonicalPath;
-  } catch {
-    return false;
-  }
 }
 
 export async function archiveRecordPath(url) {

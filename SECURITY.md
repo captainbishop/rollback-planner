@@ -6,6 +6,6 @@ Contact the app operator privately using the support contact shown on the [Atlas
 
 Jira site administrators choose the publisher. The panel checks the signed-in user's issue access. A manual upload also requires the configured publisher account and permission to add attachments to that issue. Reports are bound to the Jira issue key and expire for decisions 30 minutes after capture.
 
-The app trusts the configured publisher to supply accurate reports. The team collector links to the original Pact Broker records. Opening those links requires whatever access the broker enforces. The bundled verifier includes copies from its temporary broker in its report. People with access to the Jira issue can read those copies.
+The app trusts the configured publisher to supply accurate reports. The team collector links to the original Pact Broker records and can include the expected and actual HTTP codes from a status mismatch. The full team records stay in Pact Broker and require broker access. The bundled verifier includes copies from its temporary broker in its report. People with access to the Jira issue can read those copies.
 
 The [privacy policy](https://gist.github.com/captainbishop/f0a5ede4d4183a55ac90ffbada1c1773) explains Forge storage, retention and how to request help with data.

@@ -1,4 +1,5 @@
 import { brokerLink, immutableVersion } from '../app/planner.mjs';
+import { matchesVerification, verificationStatusMismatch } from '../app/pact-verification.mjs';
 
 const roles = ['consumer', 'provider'];
 
@@ -25,16 +26,25 @@ function configuration(env) {
 }
 
 function makeClient(base, token) {
-  return async function get(path, query) {
-    const url = new URL(base.href.replace(/\/$/, '') + path);
-    if (query) url.search = query.toString();
+  const root = base.href.replace(/\/$/, '');
+  async function read(url, timeout) {
     const response = await fetch(url, {
       headers: { Accept: 'application/hal+json, application/json', Authorization: 'Bearer ' + token },
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!response.ok) throw new Error('Pact Broker rejected an evidence request (HTTP ' + response.status + ').');
     return response.json();
+  }
+  return {
+    get(path, query) {
+      const url = new URL(root + path);
+      if (query) url.search = query.toString();
+      return read(url, 15_000);
+    },
+    async getVerification(url) {
+      if (brokerLink(url, base.origin)) return read(url, 5_000);
+    },
   };
 }
 
@@ -77,13 +87,13 @@ async function previousDeployment(get, environmentId, role, service, origin, ins
   return deployment(record, role, 'target', service.name, origin);
 }
 
-async function verifyPair(get, consumer, provider, origin) {
+async function verifyPair(client, consumer, provider, origin) {
   const query = new URLSearchParams({ latestby: 'cvpv' });
   for (const item of [consumer, provider]) {
     query.append('q[][pacticipant]', item.name);
     query.append('q[][version]', item.version);
   }
-  const body = await get('/matrix', query);
+  const body = await client.get('/matrix', query);
   const rows = Array.isArray(body?.matrix) ? body.matrix.filter(row => !row.ignored
     && row.consumer?.name === consumer.name && row.consumer.version?.number === consumer.version
     && row.provider?.name === provider.name && row.provider.version?.number === provider.version) : [];
@@ -93,12 +103,21 @@ async function verifyPair(get, consumer, provider, origin) {
   if (rows.length !== 1 || typeof result?.success !== 'boolean'
     || body.summary?.deployable !== result.success || !brokerLink(url, origin)
     || !Number.isFinite(Date.parse(result.verifiedAt))) return check;
-  return { ...check, result: result.success ? 'pass' : 'fail', url, verifiedAt: result.verifiedAt };
+  const verified = { ...check, result: result.success ? 'pass' : 'fail', url, verifiedAt: result.verifiedAt };
+  if (result.success) return verified;
+
+  const record = await client.getVerification(url).catch(() => undefined);
+  if (matchesVerification(record, provider, verified)) {
+    const statusMismatch = verificationStatusMismatch(record);
+    if (statusMismatch) verified.statusMismatch = statusMismatch;
+  }
+  return verified;
 }
 
 export async function collectEvidence(env, issueKey, run) {
   const { base, token, environmentId, services } = configuration(env);
-  const get = makeClient(base, token);
+  const client = makeClient(base, token);
+  const { get } = client;
   const environmentPath = '/environments/' + environmentId;
   const meta = await get(environmentPath);
   if (meta?.uuid !== environmentId || typeof meta.name !== 'string') {
@@ -126,7 +145,7 @@ export async function collectEvidence(env, issueKey, run) {
   const scope = oldConsumer && oldProvider ? 'both' : oldConsumer ? 'consumer' : 'provider';
   const pairs = [[consumer, oldProvider], [oldConsumer, provider], [oldConsumer, oldProvider]];
   const checks = await Promise.all(pairs.filter(pair => pair.every(Boolean))
-    .map(([consumerVersion, providerVersion]) => verifyPair(get, consumerVersion, providerVersion, base.origin)));
+    .map(([consumerVersion, providerVersion]) => verifyPair(client, consumerVersion, providerVersion, base.origin)));
   const final = await Promise.all(roles.map(readCurrent));
   for (const [index, item] of current.entries()) {
     if (item.id !== final[index].id || item.version !== final[index].version) {

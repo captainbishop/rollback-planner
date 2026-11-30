@@ -48,10 +48,10 @@ The workflow runs both Open Policy Agent releases and publishes the Pact Broker 
 | --- | --- |
 | Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
 | Check a single-service rollback | Supply one rollback target to check it against the peer's current version. |
-| Inspect a step | Full version identifiers and the related deployment and verification records. A demo report includes the captured responses and the recorded mismatch. A team report links to its broker. |
+| Inspect a step | Full version identifiers, deployment and verification records, and the expected and actual HTTP status codes when Pact reports a status mismatch. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
 
-Open **View step evidence** on the failed step to read the mismatch, then select **View Pact verification** to read the broker response.
+Open **View step evidence** to inspect the original Pact verification. Team reports link to their broker. The bundled demo captures the verification so you can read it in Jira.
 
 ![Open Policy Agent-only rollback showing the captured mismatch, expected 200 but was 400](docs/failed-step-evidence.png)
 

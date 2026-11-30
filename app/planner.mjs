@@ -1,4 +1,5 @@
 import { recordArchive } from './record-archive.mjs';
+import { httpStatusMismatch } from './pact-verification.mjs';
 
 const orderOfRoles = ['provider', 'consumer'];
 const maxAge = 30 * 60 * 1000;
@@ -69,7 +70,10 @@ function getCheck(checks, versions, origin, captured) {
     return { result: 'unknown', detail: 'The verification records for this pair are invalid or contradictory.' };
   }
   const detail = result === 'pass' ? 'The published contract verification passed.' : 'The published contract verification failed.';
-  return { result, url, verifiedAt, detail };
+  const check = { result, url, verifiedAt, detail };
+  const statusMismatch = result === 'fail' && httpStatusMismatch(first.statusMismatch);
+  if (statusMismatch && matches.every(item => item.statusMismatch === statusMismatch)) check.statusMismatch = statusMismatch;
+  return check;
 }
 
 function statusForSteps(steps) {

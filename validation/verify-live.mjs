@@ -248,6 +248,13 @@ async function collectReport(environmentId, runningReview) {
     await assert.rejects(collect('', undefined), /one or two immutable rollback target versions/);
     const report = reports[reportScope];
     const plan = planRollback(report);
+    if (reportScope !== 'consumer') {
+      const rejected = report.checks.find(check => check.result === 'fail');
+      const failedStep = plan.orders.flatMap(order => order.steps).find(step => step.check.result === 'fail');
+      assert.equal(rejected.statusMismatch, 'expected 200 but was 400', 'A normal CI report includes the published HTTP status mismatch.');
+      assert.equal(failedStep.check.statusMismatch, rejected.statusMismatch);
+      assert.equal(report.records, undefined, 'A normal CI report leaves the full Pact records in the broker.');
+    }
     assert.equal(plan.orders.flatMap(order => order.steps).every(step => Boolean(step.check.url)), true);
     const links = new Set([...report.deployments, ...report.checks].map(record => record.url));
     report.source.archive = 'pact-records-v1';

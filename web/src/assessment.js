@@ -84,7 +84,7 @@ function evidenceDetails({ check, versions }, source) {
   if (check.url) {
     const value = element('dd');
     const results = archive?.[check.url]?.testResults;
-    if (check.result === 'fail' && Array.isArray(results)) {
+    if (check.result === 'fail' && !check.statusMismatch && Array.isArray(results)) {
       const mismatch = results.filter(test => test?.success === false && Array.isArray(test.mismatches))
         .flatMap(test => test.mismatches).find(item => typeof item?.description === 'string' && item.description.trim());
       if (mismatch) value.append(element('p', 'mismatch', mismatch.description));
@@ -122,6 +122,7 @@ function orderCard(order, source) {
     pair.append(versions.consumer.name + ' ', version(versions.consumer), ' × ', versions.provider.name + ' ', version(versions.provider));
     body.append(heading, pair);
     if (check.result === 'unknown') body.append(element('p', 'pair', check.detail));
+    if (check.statusMismatch) body.append(element('p', 'pair mismatch', check.statusMismatch));
     body.append(evidenceDetails(step, source));
     row.append(body);
     steps.append(row);
@@ -172,8 +173,11 @@ function decision(plan, selected) {
     const blockingResult = alternative.status === 'conflict' ? 'fail' : 'unknown';
     const index = alternative.steps.findIndex(item => item.check.result === blockingResult);
     const knownFailure = blockingResult === 'fail';
+    const mismatch = alternative.steps[index]?.check.statusMismatch;
+    const outcome = knownFailure ? ' failed' : ' has no conclusive result';
+    const detail = mismatch ? ' (' + mismatch + ')' : '';
     return [knownFailure ? 'Recommended order' : 'Only verified order', step.versions[step.service].name + ' first',
-      'In the reverse order, step ' + (index + 1) + (knownFailure ? ' failed.' : ' has no conclusive result.')];
+      'In the reverse order, step ' + (index + 1) + outcome + detail + '.'];
   }
   if (plan.status === 'verified') return ['Contract assessment', 'Either order passed', 'Both sequences passed the contract checks for these versions.'];
   if (plan.status === 'conflict') {
