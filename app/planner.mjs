@@ -10,8 +10,15 @@ export function immutableVersion(value) {
   return typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha256:[a-f0-9]{64})$/i.test(value);
 }
 
-export function unknownPlan(reason) {
-  return { status: 'unknown', reason, recommendedOrder: null, orders: [] };
+export function unknownPlan(reason, problem) {
+  return { status: 'unknown', reason, problem, recommendedOrder: null, orders: [] };
+}
+
+function expiredPlan(sourceUrl) {
+  return {
+    ...unknownPlan('The evidence has expired. Collect a fresh report.', 'expired'),
+    source: { url: sourceUrl },
+  };
 }
 
 export function brokerLink(value, origin) {
@@ -72,8 +79,8 @@ function statusForSteps(steps) {
 }
 
 export function selectRollbackScope(plan, scope, now = Date.now()) {
-  if (plan.expiresAt && now >= plan.expiresAt) return unknownPlan('The evidence has expired. Collect a fresh report.');
   if (!plan.orders.length) return plan;
+  if (now >= plan.expiresAt) return expiredPlan(plan.source.url);
   if (scope === 'both') return plan.orders.length === 2 ? plan : unknownPlan('This report covers just one rollback target.');
   const order = plan.orders.find(candidate => candidate.steps[0]?.service === scope);
   if (!order) return unknownPlan('No rollback evidence is available for this service.');
@@ -111,7 +118,9 @@ export function planRollback(evidence, now = Date.now()) {
   const captured = Date.parse(evidence.capturedAt);
   if (!Number.isFinite(captured) || new Date(captured).toISOString() !== evidence.capturedAt
     || captured - now > clockSkew) return unknownPlan('The report capture time is invalid.');
-  if (now - captured >= maxAge) return unknownPlan('The evidence has expired. Collect a fresh report.');
+  const url = evidence.source.url;
+  const sourceUrl = typeof url === 'string' && runUrlPattern.test(url) ? url : null;
+  if (now - captured >= maxAge) return expiredPlan(sourceUrl);
 
   const scope = evidence.scope === undefined ? 'both' : evidence.scope;
   if (!['both', ...orderOfRoles].includes(scope)) return unknownPlan('The report does not specify a valid rollback scope.');
@@ -124,7 +133,6 @@ export function planRollback(evidence, now = Date.now()) {
   const verified = orders.filter(order => order.status === 'verified');
   const status = verified.length ? 'verified'
     : orders.some(order => order.status === 'unknown') ? 'unknown' : 'conflict';
-  const url = evidence.source.url;
   return {
     status,
     recommendedOrder: orders.length === 2 && verified.length === 1 ? verified[0].id : null,
@@ -134,7 +142,7 @@ export function planRollback(evidence, now = Date.now()) {
     expiresAt: captured + maxAge,
     source: {
       runId: evidence.source.runId,
-      url: typeof url === 'string' && runUrlPattern.test(url) ? url : null,
+      url: sourceUrl,
       archive: recordArchive(evidence, deployments, orders),
     },
     orders,

@@ -46,7 +46,7 @@ resolver.define('getPlan', async ({ context }) => {
   try {
     trustedAccountId = await readPublisher();
   } catch {
-    return unknownPlan('Jira could not read the Rollback Planner settings. Reload to retry.');
+    return unknownPlan('Jira could not read the Rollback Planner settings. Reload to retry.', 'read');
   }
 
   let issueVisible = false;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { createServer as createTlsServer } from 'node:https';
 import { appendFile, readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -30,10 +31,10 @@ const providerName = 'Open Policy Agent';
 const brokerReadUrl = 'https://127.0.0.1:19443';
 const brokerToken = randomUUID();
 const children = [];
-const consumers = [
-  { key: 'compatible', file: 'releases-compatible.rego', requiresRole: false },
-  { key: 'review', file: 'releases-review.rego', requiresRole: true },
-];
+const compatible = { key: 'compatible', file: 'releases-compatible.rego', requiresRole: false };
+const review = { key: 'review', file: 'releases-review.rego', requiresRole: true };
+const maintainer = { key: 'maintainer', file: 'releases-maintainer.rego', requiresRole: true };
+const consumers = [compatible, review, maintainer];
 const providers = [
   { key: 'previous', version: '0.37.2', port: 19181 },
   { key: 'current', version: '1.0.1', port: 19182 },
@@ -55,6 +56,13 @@ function runPact(args, accepted = [0]) {
     throw new Error('Pact command returned ' + processResult.status + '\n' + processResult.stderr + processResult.stdout);
   }
   return processResult;
+}
+
+function publishVerifications(provider, selected, accepted) {
+  runPact(['verifier', '--broker-url', broker, '--provider-name', providerName, '--hostname', '127.0.0.1',
+    '--port', String(provider.port), '--provider-version', provider.digest, '--publish',
+    ...selected.flatMap(consumer => ['--consumer-version-selectors', JSON.stringify({ tag: consumer.key, latest: true })])],
+  accepted);
 }
 
 function start(exe, args) {
@@ -120,8 +128,15 @@ async function exercise(consumer, provider, port, keepRunning) {
   assert.equal((await unrelated.json()).allowed, false);
   const viewer = await fetch(url + '?action=release%3Ainspect&role=viewer');
   assert.equal((await viewer.json()).allowed, !consumer.requiresRole);
-  if (!keepRunning) child.kill();
+  if (!keepRunning) await stop(child);
   return child;
+}
+
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, 'exit');
+  child.kill();
+  await exited;
 }
 
 function record(service, version) {
@@ -129,7 +144,42 @@ function record(service, version) {
     '--environment', environment, '--broker-base-url', broker]);
 }
 
-async function collectReport(environmentId) {
+async function verifyOtherAssessments(collect, runningReview) {
+  const [earlier, current] = providers;
+  await stop(runningReview);
+  const restrictedReview = await exercise(maintainer, current, 19192, true);
+  record(consumerName, maintainer.digest);
+  const oneVerified = planRollback(await collect(compatible.digest, earlier.digest));
+  assert.equal(oneVerified.recommendedOrder, 'consumer-first');
+  assert.deepEqual(oneVerified.orders.map(order => order.status), ['unknown', 'verified']);
+  assert.equal(selectRollbackScope(oneVerified, 'provider').status, 'unknown');
+
+  await stop(restrictedReview);
+  await exercise(compatible, current, 19192, true);
+  record(consumerName, compatible.digest);
+  const missingFinal = planRollback(await collect(maintainer.digest, earlier.digest));
+  assert.equal(missingFinal.status, 'unknown');
+  assert.equal(missingFinal.recommendedOrder, null);
+  assert.deepEqual(missingFinal.orders.map(order => order.steps.map(step => step.check.result)), [
+    ['pass', 'unknown'], ['pass', 'unknown'],
+  ]);
+
+  const failedFinal = planRollback(await collect(review.digest, earlier.digest));
+  assert.equal(failedFinal.status, 'conflict');
+  assert.equal(failedFinal.recommendedOrder, null);
+  assert.deepEqual(failedFinal.orders.map(order => order.steps.map(step => step.check.result)), [
+    ['pass', 'fail'], ['pass', 'fail'],
+  ]);
+
+  publishVerifications(earlier, [maintainer]);
+  const bothVerified = planRollback(await collect(maintainer.digest, earlier.digest));
+  assert.equal(bothVerified.status, 'verified');
+  assert.equal(bothVerified.recommendedOrder, null);
+  assert.deepEqual(bothVerified.orders.map(order => order.status), ['verified', 'verified']);
+  console.log('Pact records confirmed cases where either order passes, a check is missing, or the final pairing fails.');
+}
+
+async function collectReport(environmentId, runningReview) {
   const proxy = createTlsServer({
     cert: await readFile(join(runtime, 'broker.crt')),
     key: await readFile(join(runtime, 'broker.key')),
@@ -219,6 +269,16 @@ async function collectReport(environmentId) {
     const contents = JSON.stringify(report, null, 2);
     const upload = parseReportUpload(contents, issueKey);
     assert.ok(upload.report, upload.error);
+    const mismatchedIssue = issueKey === 'VERIFY-2' ? 'VERIFY-1' : 'VERIFY-2';
+    assert.ok(parseReportUpload(contents, mismatchedIssue).error.includes(mismatchedIssue));
+    assert.equal(selectRollbackScope(plan, reportScope, plan.expiresAt - 1).status, plan.status);
+    const expired = selectRollbackScope(plan, reportScope, plan.expiresAt);
+    assert.deepEqual(expired, planRollback(report, plan.expiresAt));
+    assert.equal(expired.problem, 'expired');
+    assert.equal(expired.recommendedOrder, null);
+    assert.deepEqual(expired.orders, []);
+    assert.equal(expired.source.url, plan.source.url);
+    assert.equal(parseReportUpload(contents, issueKey, plan.expiresAt).error, expired.reason);
     const { source } = planRollback(upload.report);
     if (reportScope !== 'consumer') {
       const rejected = report.checks.find(check => check.result === 'fail');
@@ -248,6 +308,7 @@ async function collectReport(environmentId) {
       ].join('\n'));
     }
     console.log('Pact records confirmed both rollback orders and each single-service assessment.');
+    await verifyOtherAssessments(collect, runningReview);
   } finally {
     await new Promise(resolve => proxy.close(resolve));
   }
@@ -263,14 +324,12 @@ try {
 
   const results = [];
   let runningReview;
-  for (const [providerIndex, provider] of providers.entries()) {
-    const deployedConsumer = consumers[provider.key === 'previous' ? 0 : 1];
-    runPact(['verifier', '--broker-url', broker, '--provider-name', providerName, '--hostname', '127.0.0.1',
-      '--port', String(provider.port), '--provider-version', provider.digest, '--publish',
-      ...consumers.flatMap(consumer => ['--consumer-version-selectors', JSON.stringify({ tag: consumer.key, latest: true })])],
-    [provider.key === 'previous' ? 1 : 0]);
-    for (const [consumerIndex, consumer] of consumers.entries()) {
-      const shouldPass = provider.key === 'current' || consumer.key === 'compatible';
+  for (const provider of providers) {
+    const earlier = provider.key === 'previous';
+    const deployedConsumer = earlier ? compatible : review;
+    publishVerifications(provider, earlier ? [compatible, review] : consumers, [earlier ? 1 : 0]);
+    for (const consumer of consumers) {
+      const shouldPass = !earlier || consumer !== review;
       const jsonReport = join(output, consumer.key + '-opa-' + provider.version + '.json');
       const result = runPact(['verifier', '--file', consumer.contract, '--hostname', '127.0.0.1',
         '--port', String(provider.port), '--json', jsonReport], [shouldPass ? 0 : 1]);
@@ -278,18 +337,18 @@ try {
         throw new Error('The previous OPA did not fail with the expected real policy rejection.');
       }
       if (shouldPass && consumer !== deployedConsumer) {
-        await exercise(consumer, provider, 19186 + providerIndex * 2 + consumerIndex);
+        await exercise(consumer, provider, 19186);
       }
       results.push({ consumer: consumer.key, provider: provider.version, compatible: shouldPass });
       console.log(consumer.key + ' with OPA ' + provider.version + ': ' + (shouldPass ? 'passed' : 'HTTP 400 policy rejection'));
     }
-    if (runningReview) runningReview.kill();
+    if (runningReview) await stop(runningReview);
     runningReview = await exercise(deployedConsumer, provider, provider.key === 'previous' ? 19191 : 19192, true);
     record(providerName, provider.digest);
     record(consumerName, deployedConsumer.digest);
   }
 
-  await collectReport(liveEnvironment.uuid);
+  await collectReport(liveEnvironment.uuid, runningReview);
   await writeFile(join(output, 'versions.json'), JSON.stringify({
     consumer: consumerName, provider: providerName, environment,
     consumers: consumers.map(({ key, digest }) => ({ key, digest })),

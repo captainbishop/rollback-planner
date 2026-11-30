@@ -80,6 +80,15 @@ For a local CI operator, set `JIRA_ISSUE_KEY` and set `PACT_CONSUMER_TARGET`, `P
 
 For automated publishing, the Jira attachment author identifies the trusted source. A report uploaded through the panel is stored by the app and is visible to Jira users who can view the issue. Rollback Planner uses the latest upload from the site's trusted publisher, checks that the report belongs to the issue, and expires it 30 minutes after capture.
 
+## Get a fresh report
+
+Collect a new report after any deployment changes or when the panel says the report has expired. Use the Jira issue key shown on the incident.
+
+- If your team publishes from CI, run **Rollback evidence** with the issue key and the target versions. Select **Reload report** on the Jira issue after the workflow finishes.
+- If you're using the [bundled verification](#reproduce-the-codegeist-demo), run it again with the matching issue key. Open the panel as the configured publisher and upload the new `rollback-evidence.json`. The 30-minute window starts when the collector captures the evidence.
+
+If a step shows **Unknown**, publish a Pact verification for that exact version pair before collecting another report. Expired reports no longer display a rollback order.
+
 ## Verify the journey
 
 - In Pact Broker, confirm the two current deployments and the rollback targets you supplied.

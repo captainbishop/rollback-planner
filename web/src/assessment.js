@@ -1,4 +1,4 @@
-import { selectRollbackScope, unknownPlan } from '../../app/planner.mjs';
+import { selectRollbackScope } from '../../app/planner.mjs';
 import { archiveRecordPath } from '../../app/record-archive.mjs';
 
 const field = id => document.getElementById(id);
@@ -6,6 +6,14 @@ const scope = field('scope');
 const embedded = window.parent !== window;
 const labels = { verified: 'Checks passed', conflict: 'Conflict', unknown: 'Unverified' };
 const checkLabels = { pass: 'Passed', fail: 'Failed', unknown: 'Unknown' };
+const evidenceTitles = {
+  publisher: 'Report publisher required',
+  missing: 'No report on this issue',
+  expired: 'Report expired',
+  'wrong-issue': 'Report for a different issue',
+  read: 'Could not read the report',
+};
+const setupGuide = 'https://github.com/captainbishop/rollback-planner/blob/main/docs/jira-setup.md';
 const shortVersion = record => record.version.replace(/^sha256:/, '').slice(0, 12);
 let snapshot;
 let expiryTimer;
@@ -146,12 +154,16 @@ function deploymentTable(records, selected) {
 }
 
 function decision(plan, selected) {
-  if (!plan.orders.length) return ['Evidence required', 'Rollback order unknown', plan.reason];
+  if (!plan.orders.length) return ['Evidence required', evidenceTitles[plan.problem] ?? 'Rollback order unknown', plan.reason];
   if (selected !== 'both') {
-    const { service, versions } = plan.orders[0].steps[0];
+    const { service, versions, check } = plan.orders[0].steps[0];
     const held = versions[service === 'consumer' ? 'provider' : 'consumer'];
     const outcomes = { verified: 'Contract check passed', conflict: 'Contract check failed', unknown: 'Contract check unknown' };
-    return [versions[service].name + ' only', outcomes[plan.status], held.name + ' stays on ' + shortVersion(held) + '.'];
+    const pairing = held.name + ' stays on ' + shortVersion(held) + '.';
+    const explanation = check.result === 'unknown'
+      ? pairing + ' Verify this version pair in Pact and collect a fresh report.'
+      : pairing;
+    return [versions[service].name + ' only', outcomes[plan.status], explanation];
   }
   if (plan.recommendedOrder) {
     const recommended = plan.orders.find(order => order.id === plan.recommendedOrder);
@@ -159,13 +171,19 @@ function decision(plan, selected) {
     const alternative = plan.orders.find(order => order !== recommended);
     const blockingResult = alternative.status === 'conflict' ? 'fail' : 'unknown';
     const index = alternative.steps.findIndex(item => item.check.result === blockingResult);
-    const other = alternative.steps[index]?.check.result === 'fail' ? 'failed' : 'has no conclusive result';
-    return ['Recommended order', step.versions[step.service].name + ' first',
-      'In the reverse order, step ' + (index + 1) + ' ' + other + '.'];
+    const knownFailure = blockingResult === 'fail';
+    return [knownFailure ? 'Recommended order' : 'Only verified order', step.versions[step.service].name + ' first',
+      'In the reverse order, step ' + (index + 1) + (knownFailure ? ' failed.' : ' has no conclusive result.')];
   }
   if (plan.status === 'verified') return ['Contract assessment', 'Either order passed', 'Both sequences passed the contract checks for these versions.'];
-  if (plan.status === 'conflict') return ['Contract assessment', 'Both orders have a conflict', 'Each sequence contains a failed contract check. Open the step evidence below.'];
-  return ['Contract assessment', 'Rollback order unknown', 'The available checks do not establish a verified sequence.'];
+  if (plan.status === 'conflict') {
+    const targetsConflict = plan.orders[0].steps[1].check.result === 'fail';
+    const explanation = targetsConflict
+      ? 'The target versions fail together. Choose different targets and collect a fresh report.'
+      : 'Each order fails at its first step. Open the step evidence to see which versions conflict.';
+    return ['Contract assessment', 'Both orders have a conflict', explanation];
+  }
+  return ['Contract assessment', 'No order verified', 'Review the unknown steps, verify their version pairs in Pact, and collect a fresh report.'];
 }
 
 function draw() {
@@ -203,6 +221,11 @@ function draw() {
     source.append(element('span', '', 'Pact Broker · captured ' + new Date(plan.capturedAt).toLocaleString()));
     if (plan.source.url) source.append(sourceLink('Open CI run ↗', plan.source.url));
     else source.append(element('span', '', 'Run ' + plan.source.runId));
+  } else if (plan.problem === 'publisher') {
+    source.append(sourceLink('How to choose a publisher ↗', setupGuide + '#choose-a-report-publisher'));
+  } else if (['expired', 'missing', 'wrong-issue'].includes(plan.problem)) {
+    if (plan.source?.url) source.append(sourceLink('Open previous CI run ↗', plan.source.url));
+    source.append(sourceLink('How to get a fresh report ↗', setupGuide + '#get-a-fresh-report'));
   }
 }
 
@@ -218,7 +241,7 @@ export function setPlan(plan) {
       const { current, target } = plan.deployments[role];
       if (target) choices.push(new Option(current.name + ' only', role));
     }
-    expiryTimer = setTimeout(() => setPlan(unknownPlan('The evidence has expired. Collect a fresh report.')), plan.expiresAt - Date.now());
+    expiryTimer = setTimeout(draw, plan.expiresAt - Date.now());
   }
   scope.replaceChildren(...choices);
   scope.hidden = field('scope-label').hidden = choices.length < 2;
