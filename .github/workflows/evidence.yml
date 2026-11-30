@@ -1,0 +1,53 @@
+name: Rollback evidence
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Jira issue key for the evidence attachment
+        required: true
+        type: string
+      consumer_target:
+        description: Previously deployed immutable consumer version
+        required: true
+        type: string
+      provider_target:
+        description: Previously deployed immutable provider version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run evidence -- --publish
+        env:
+          JIRA_ISSUE_KEY: ${{ inputs.issue }}
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
+          JIRA_CI_SCOPED_TOKEN: ${{ vars.JIRA_CI_SCOPED_TOKEN }}
+          JIRA_CI_EMAIL: ${{ secrets.JIRA_CI_EMAIL }}
+          JIRA_CI_API_TOKEN: ${{ secrets.JIRA_CI_API_TOKEN }}
+          PACT_BROKER_URL: ${{ vars.PACT_BROKER_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          PACT_ENVIRONMENT_ID: ${{ vars.PACT_ENVIRONMENT_ID }}
+          PACT_CONSUMER: ${{ vars.PACT_CONSUMER }}
+          PACT_PROVIDER: ${{ vars.PACT_PROVIDER }}
+          PACT_CONSUMER_TARGET: ${{ inputs.consumer_target }}
+          PACT_PROVIDER_TARGET: ${{ inputs.provider_target }}

@@ -1,0 +1,139 @@
+import { brokerLink, immutableVersion } from '../app/planner.mjs';
+
+const roles = ['consumer', 'provider'];
+
+function configuration(env) {
+  const base = new URL(env.PACT_BROKER_URL ?? 'https://missing.invalid');
+  const token = env.PACT_BROKER_TOKEN;
+  const environmentId = env.PACT_ENVIRONMENT_ID;
+  const services = {
+    consumer: { name: env.PACT_CONSUMER, target: env.PACT_CONSUMER_TARGET },
+    provider: { name: env.PACT_PROVIDER, target: env.PACT_PROVIDER_TARGET },
+  };
+  if (!env.PACT_BROKER_URL || base.protocol !== 'https:' || base.username || base.password || base.search || base.hash
+    || !token || /[\r\n]/.test(token)
+    || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(environmentId ?? '')
+    || services.consumer.name === services.provider.name
+    || roles.some(role => !/^[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,99}$/.test(services[role].name ?? '')
+      || !immutableVersion(services[role].target))) {
+    throw new Error('Configure the Pact Broker URL and token, environment ID, service names and immutable target versions.');
+  }
+  return { base, token, environmentId, services };
+}
+
+function makeClient(base, token) {
+  return async function get(path, query) {
+    const url = new URL(base.href.replace(/\/$/, '') + path);
+    if (query) url.search = query.toString();
+    const response = await fetch(url, {
+      headers: { Accept: 'application/hal+json, application/json', Authorization: 'Bearer ' + token },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('Pact Broker rejected an evidence request (HTTP ' + response.status + ').');
+    return response.json();
+  };
+}
+
+function deployment(row, role, state, name, origin) {
+  const version = row?._embedded?.version?.number;
+  const id = row?.uuid;
+  const url = row?._links?.self?.href;
+  if (row?._embedded?.pacticipant?.name !== name || !immutableVersion(version)
+    || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)
+    || !brokerLink(url, origin)) {
+    throw new Error('Pact Broker did not return a verifiable deployment record for ' + name + '.');
+  }
+  return { service: role, role: state, name, version, id, url };
+}
+
+function deploymentRows(body) {
+  const rows = body?._embedded?.deployedVersions;
+  if (!Array.isArray(rows)) throw new Error('Pact Broker did not return deployment history.');
+  return rows;
+}
+
+async function previousDeployment(get, environmentId, role, service, origin, instance) {
+  const path = '/pacticipants/' + encodeURIComponent(service.name) + '/versions/'
+    + encodeURIComponent(service.target) + '/deployed-versions/environment/' + environmentId;
+  const rows = deploymentRows(await get(path));
+  const history = rows.filter(row => row?.currentlyDeployed === false
+    && (row.applicationInstance ?? '') === instance
+    && Number.isFinite(Date.parse(row.undeployedAt)));
+  const previous = history.sort((a, b) => Date.parse(b.undeployedAt) - Date.parse(a.undeployedAt))[0];
+  if (!previous || typeof previous.uuid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(previous.uuid)) {
+    throw new Error('No previous deployment of the requested ' + service.name + ' version in this environment.');
+  }
+  const record = await get('/deployed-versions/' + previous.uuid);
+  if (record?.uuid !== previous.uuid || record.currentlyDeployed !== false
+    || record._embedded?.environment?.uuid !== environmentId
+    || record._embedded?.version?.number !== service.target
+    || (record.applicationInstance ?? '') !== instance) {
+    throw new Error('Pact Broker could not confirm the previous deployment for ' + service.name + '.');
+  }
+  return deployment(record, role, 'target', service.name, origin);
+}
+
+async function verifyPair(get, consumer, provider, origin) {
+  const query = new URLSearchParams({ latestby: 'cvpv' });
+  for (const item of [consumer, provider]) {
+    query.append('q[][pacticipant]', item.name);
+    query.append('q[][version]', item.version);
+  }
+  const body = await get('/matrix', query);
+  const rows = Array.isArray(body?.matrix) ? body.matrix.filter(row => !row.ignored
+    && row.consumer?.name === consumer.name && row.consumer.version?.number === consumer.version
+    && row.provider?.name === provider.name && row.provider.version?.number === provider.version) : [];
+  const check = { consumer: consumer.version, provider: provider.version, result: 'unknown' };
+  const result = rows[0]?.verificationResult;
+  const url = result?._links?.self?.href;
+  if (rows.length !== 1 || typeof result?.success !== 'boolean'
+    || body.summary?.deployable !== result.success || !brokerLink(url, origin)
+    || !Number.isFinite(Date.parse(result.verifiedAt))) return check;
+  return { ...check, result: result.success ? 'pass' : 'fail', url, verifiedAt: result.verifiedAt };
+}
+
+export async function collectEvidence(env, issueKey, run) {
+  const { base, token, environmentId, services } = configuration(env);
+  const get = makeClient(base, token);
+  const environmentPath = '/environments/' + environmentId;
+  const meta = await get(environmentPath);
+  if (meta?.uuid !== environmentId || typeof meta.name !== 'string') {
+    throw new Error('The configured Pact Broker environment could not be confirmed.');
+  }
+  const currentPath = environmentPath + '/deployed-versions/currently-deployed';
+  const readCurrent = async role => {
+    const name = services[role].name;
+    const rows = deploymentRows(await get(currentPath, new URLSearchParams({ pacticipant: name })));
+    if (rows.length !== 1 || rows[0].currentlyDeployed !== true) {
+      throw new Error('Expected one current deployment of ' + name + ' in the configured environment.');
+    }
+    return {
+      ...deployment(rows[0], role, 'current', name, base.origin),
+      instance: rows[0].applicationInstance ?? '',
+    };
+  };
+  const [consumer, provider] = await Promise.all(roles.map(readCurrent));
+  const [oldConsumer, oldProvider] = await Promise.all([consumer, provider].map(item =>
+    previousDeployment(get, environmentId, item.service, services[item.service], base.origin, item.instance)));
+  const checks = await Promise.all([
+    verifyPair(get, consumer, oldProvider, base.origin),
+    verifyPair(get, oldConsumer, provider, base.origin),
+    verifyPair(get, oldConsumer, oldProvider, base.origin),
+  ]);
+  const final = await Promise.all(roles.map(readCurrent));
+  for (const [index, item] of [consumer, provider].entries()) {
+    if (item.id !== final[index].id || item.version !== final[index].version) {
+      throw new Error('The deployment changed during verification. Collect a new report.');
+    }
+  }
+  return {
+    schema: 2,
+    issueKey,
+    environment: { id: environmentId, name: meta.name },
+    capturedAt: new Date().toISOString(),
+    source: { kind: 'pact-broker', origin: base.origin, ...run },
+    deployments: [consumer, provider, oldConsumer, oldProvider],
+    checks,
+  };
+}

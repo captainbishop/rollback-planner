@@ -1,0 +1,118 @@
+const orderOfRoles = ['provider', 'consumer'];
+const maxAge = 30 * 60 * 1000;
+const clockSkew = 60 * 1000;
+const identifierPattern = /^[a-zA-Z0-9_.:-]{1,128}$/;
+const runUrlPattern = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/;
+
+export function immutableVersion(value) {
+  return typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha256:[a-f0-9]{64})$/i.test(value);
+}
+
+export function unknownPlan(reason) {
+  return { status: 'unknown', reason, recommendedOrder: null, orders: [] };
+}
+
+export function brokerLink(value, origin) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === origin && !url.username && !url.password
+      && !url.hash && !url.search;
+  } catch {
+    return false;
+  }
+}
+
+function getDeployments(rows, origin) {
+  if (!Array.isArray(rows) || rows.length !== 4) return null;
+  const result = {};
+  for (const service of orderOfRoles) {
+    result[service] = {};
+    for (const role of ['current', 'target']) {
+      const matches = rows.filter(row => row?.service === service && row?.role === role);
+      if (matches.length !== 1) return null;
+      const { name, version, id, url } = matches[0];
+      if (typeof name !== 'string' || !name.trim() || name.length > 100
+        || !immutableVersion(version) || typeof id !== 'string' || !identifierPattern.test(id)
+        || !brokerLink(url, origin)) return null;
+      result[service][role] = { name, version, id, url };
+    }
+    const { current, target } = result[service];
+    if (current.name !== target.name || current.version === target.version) return null;
+  }
+  if (result.provider.current.name === result.consumer.current.name
+    || new Set(rows.map(row => row.id)).size !== rows.length) return null;
+  return result;
+}
+
+function getCheck(checks, versions, origin, captured) {
+  const matches = checks.filter(check => check?.consumer === versions.consumer.version
+    && check.provider === versions.provider.version);
+  const [first] = matches;
+  if (!first || first.result === 'unknown') {
+    return { result: 'unknown', detail: 'Pact Broker has no conclusive verification for these exact versions.' };
+  }
+  const { result, url, verifiedAt } = first;
+  const timestamp = typeof verifiedAt === 'string' ? Date.parse(verifiedAt) : NaN;
+  if (!['pass', 'fail'].includes(result) || !brokerLink(url, origin)
+    || !Number.isFinite(timestamp) || timestamp - captured > clockSkew
+    || matches.some(check => check.result !== result || check.url !== url || check.verifiedAt !== verifiedAt)) {
+    return { result: 'unknown', detail: 'The verification records for this pair are invalid or contradictory.' };
+  }
+  const detail = result === 'pass' ? 'The published contract verification passed.' : 'The published contract verification failed.';
+  return { result, url, verifiedAt, detail };
+}
+
+function evaluateOrder(first, deployments, checks, origin, captured) {
+  const second = first === 'provider' ? 'consumer' : 'provider';
+  const intermediate = { provider: deployments.provider.current, consumer: deployments.consumer.current };
+  intermediate[first] = deployments[first].target;
+  const final = { provider: deployments.provider.target, consumer: deployments.consumer.target };
+  const steps = [
+    { service: first, versions: intermediate, check: getCheck(checks, intermediate, origin, captured) },
+    { service: second, versions: final, check: getCheck(checks, final, origin, captured) },
+  ];
+  let status = 'verified';
+  if (steps.some(step => step.check.result === 'fail')) status = 'conflict';
+  else if (steps.some(step => step.check.result === 'unknown')) status = 'unknown';
+  return { id: first + '-first', status, steps };
+}
+
+export function planRollback(evidence, now = Date.now()) {
+  const origin = evidence?.source?.origin;
+  if (evidence?.schema !== 2 || evidence.source?.kind !== 'pact-broker'
+    || typeof origin !== 'string' || !brokerLink(origin, origin)
+    || typeof evidence.source.runId !== 'string' || !identifierPattern.test(evidence.source.runId)
+    || typeof evidence.environment?.name !== 'string' || !evidence.environment.name.trim()
+    || evidence.environment.name.length > 100) {
+    return unknownPlan('Waiting for a Pact Broker deployment and contract verification report.');
+  }
+
+  if (typeof evidence.capturedAt !== 'string') return unknownPlan('The report capture time is invalid.');
+  const captured = Date.parse(evidence.capturedAt);
+  if (!Number.isFinite(captured) || new Date(captured).toISOString() !== evidence.capturedAt
+    || captured - now > clockSkew) return unknownPlan('The report capture time is invalid.');
+  if (now - captured > maxAge) return unknownPlan('The evidence has expired. Collect a fresh report.');
+
+  const deployments = getDeployments(evidence.deployments, origin);
+  if (!deployments || !Array.isArray(evidence.checks) || evidence.checks.length > 16) {
+    return unknownPlan('The report has incomplete or invalid deployment records.');
+  }
+  const orders = orderOfRoles.map(first => evaluateOrder(first, deployments, evidence.checks, origin, captured));
+  const verified = orders.filter(order => order.status === 'verified');
+  const status = verified.length ? 'verified'
+    : orders.some(order => order.status === 'unknown') ? 'unknown' : 'conflict';
+  const url = evidence.source.url;
+  return {
+    status,
+    recommendedOrder: verified.length === 1 ? verified[0].id : null,
+    deployments,
+    environment: evidence.environment.name,
+    capturedAt: evidence.capturedAt,
+    expiresAt: captured + maxAge,
+    source: {
+      runId: evidence.source.runId,
+      url: typeof url === 'string' && runUrlPattern.test(url) ? url : null,
+    },
+    orders,
+  };
+}

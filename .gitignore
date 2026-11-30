@@ -1,0 +1,6 @@
+node_modules/
+web/dist/
+validation/.runtime/
+rollback-evidence.json
+.env
+.env.*

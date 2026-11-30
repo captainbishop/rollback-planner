@@ -1,0 +1,29 @@
+modules:
+  jira:issuePanel:
+    - key: rollback-planner
+      title: Rollback Planner
+      resource: panel
+      icon: "resource:panel;planner-icon.png"
+      resolver:
+        function: resolver
+  jira:adminPage:
+    - key: rollback-planner-settings
+      title: Rollback Planner settings
+      resource: panel
+      useAsConfig: true
+      resolver:
+        function: resolver
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: panel
+    path: web/dist
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/d26076d3-c22a-425d-9c7a-29e82e9481bf
