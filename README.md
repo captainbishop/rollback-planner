@@ -4,9 +4,9 @@
 
 # Rollback Planner for Jira
 
-A release is breaking production. Two services depend on each other, and you can roll back only one at a time. If the first service rolls back to a version its peer cannot work with, the rollback can make the outage worse before the second step even starts.
+When two dependent services need to roll back during an outage, the on-call engineer has to decide which one goes first. Even if the two target versions work together, the first rollback can leave one service running a version its peer can't work with.
 
-**Which service should go first?** Open Rollback Planner on the incident's Jira issue to see the published Pact contract checks for each step in both orders. If you're rolling back just one service, check its target against the version that's still running.
+Rollback Planner puts the Pact contract results for both orders on the incident's Jira issue. If only one service needs to roll back, it checks that target against the version still running.
 
 <p align="center">
   <a href="manifest.yml"><img src="https://img.shields.io/badge/Atlassian-Forge-1868DB?style=flat-square" alt="Atlassian Forge manifest"></a>
