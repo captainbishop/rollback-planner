@@ -36,9 +36,9 @@ Open Policy Agent 0.37.2 rejects the newer Release Review policy with HTTP 400. 
 | Release Review first | Passed | Passed |
 | Open Policy Agent first | Failed | Passed |
 
-The workflow runs both Open Policy Agent releases and publishes the actual Pact Broker responses. Open a completed run to see the decision and download the original records. [Live contract checks][checks]
+The workflow runs both Open Policy Agent releases and publishes the Pact Broker responses. Open a recent successful run to see the decision and download the original records. GitHub keeps each evidence archive for seven days. [Live contract checks][checks]
 
-![Rollback Planner showing Release Review first and a failed first step in the reverse order](docs/rollback-panel.png)
+![Rollback Planner showing Release Review first and a failed first step in the reverse order](docs/rollback-orders.png)
 
 ## What you can do today
 
@@ -51,15 +51,15 @@ The workflow runs both Open Policy Agent releases and publishes the actual Pact 
 
 Open **View step evidence** on the failed step to read the mismatch, then select **View Pact verification** to read the broker response.
 
-![Open Policy Agent-only rollback showing the captured mismatch, expected 200 but was 400](docs/step-evidence.png)
+![Open Policy Agent-only rollback showing the captured mismatch, expected 200 but was 400](docs/failed-step-evidence.png)
 
 A passing result covers the published contract for those versions. The responder decides and carries out the rollback.
 
 ## Architecture
 
-[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/architecture.png)](docs/architecture.svg)
+[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/rollback-evidence-flow.png)](docs/rollback-evidence-flow.svg)
 
-[Full-size diagram](docs/architecture.svg) · [Mermaid flow](docs/architecture.mmd)
+[Full-size diagram](docs/rollback-evidence-flow.svg) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
 
 - **Collect.** The collector checks each target against the peer's current version, then checks both targets together. It reads the current deployments again and stops if either changed during collection. [Pact Broker client](integration/pact-broker.mjs)
 - **Publish.** Team CI can attach the issue-bound report to Jira. The configured publisher can also upload it in the panel, which checks the account's Jira issue and attachment permissions before saving the report in Forge. [Jira and CI setup](docs/jira-setup.md)

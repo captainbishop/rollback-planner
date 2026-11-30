@@ -31,13 +31,13 @@ To use the published app, follow [Try it in Jira](../README.md#try-it-in-jira) a
 3. For a test, click **Use my Jira account**. For automated uploads, enter the publisher's account ID from the `accountId` field of its [Jira profile response](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-myself/#api-rest-api-3-myself-get).
 4. Click **Save publisher**. Open a Jira test issue, choose **Rollback Planner**, and grant the app's read access if prompted.
 
-The publisher setting applies to the current Jira site. In older development installs, the `TRUSTED_CI_ACCOUNT_ID` environment variable is used until an administrator saves a publisher.
+The publisher setting applies to the current Jira site.
 
 ## Reproduce the Codegeist demo
 
 ### Run it on GitHub
 
-Open **Actions → Verify rollback checks** to inspect a completed run. The summary shows the actual contract outcome for each step. Its evidence archive contains `rollback-evidence.json` and the original Pact Broker responses in `records/`. Signing in to GitHub lets you download the archive.
+Open **Actions → Verify rollback checks** to inspect a recent successful run. The summary shows the actual contract outcome for each step. Its evidence archive contains `rollback-evidence.json` and the original Pact Broker responses in `records/`. Sign in to GitHub to download the archive within seven days of the run. Generate a fresh report when you want to load one into Jira.
 
 To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and start the run. The key appears in the run summary and report. The workflow starts its own Pact Broker and runs both Open Policy Agent releases.
 
@@ -84,7 +84,7 @@ For automated publishing, the Jira attachment author identifies the trusted sour
 
 - In Pact Broker, confirm the two current deployments and the two historical rollback versions.
 - Publish a report and open **Rollback Planner** on the matching Jira issue. Confirm each result matches the published Pact verification for that exact consumer–provider pair.
-- Expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier includes copies in the report. For earlier demo reports, the panel names the files to open in the evidence archive.
-- In a Jira issue without a report from the trusted CI account, confirm the panel shows **Unknown**.
+- Expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier captures copies you can inspect after the broker stops.
+- In a Jira issue without a report from the configured publisher, confirm the panel shows **Unknown**.
 
 If you distribute your own copy, deploy it to the production Forge environment and enable [Forge app sharing](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app). Test that installation link on a second Jira site and configure the publisher for that site.
