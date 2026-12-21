@@ -1,0 +1,75 @@
+name: Deploy to Forge
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Forge environment
+        type: choice
+        default: production
+        options:
+          - production
+          - staging
+          - development
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-deploy
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    name: Verify both rollback paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: '3.3'
+      - run: bash validation/run.sh VERIFY-1 both
+
+  deploy:
+    name: Test, build and deploy
+    needs: contracts
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TARGET: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm install --global @forge/cli@16.2.0
+      - name: Deploy and update the Jira installation
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_SITE: ${{ vars.FORGE_SITE }}
+        run: |
+          : "${FORGE_EMAIL:?Add the FORGE_EMAIL repository secret}"
+          : "${FORGE_API_TOKEN:?Add the FORGE_API_TOKEN repository secret}"
+          : "${FORGE_SITE:?Add the FORGE_SITE repository variable}"
+          forge settings set usage-analytics false
+          forge lint --environment "$TARGET"
+          forge deploy --environment "$TARGET" --non-interactive
+          installed=$(forge install list --environment "$TARGET" --json)
+          if grep -qiF "$FORGE_SITE" <<< "$installed"; then
+            forge install --upgrade --environment "$TARGET" --product jira --site "$FORGE_SITE" --confirm-scopes --non-interactive
+          else
+            forge install --environment "$TARGET" --product jira --site "$FORGE_SITE" --confirm-scopes --non-interactive
+          fi

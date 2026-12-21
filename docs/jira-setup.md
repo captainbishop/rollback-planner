@@ -24,6 +24,10 @@ To use the published app, follow [Try it in Jira](../README.md#try-it-in-jira) a
    forge install --environment development --product jira --site YOUR_SITE.atlassian.net
    ```
 
+### Deploy from GitHub Actions
+
+Maintainers can deploy with the **Deploy to Forge** workflow. In the repository's Actions settings, add the secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`, and the variable `FORGE_SITE` with your site's address, such as `YOUR_SITE.atlassian.net`. The workflow verifies both rollback paths against a live Pact Broker, then tests, builds and deploys the app and updates the installation on that site. A failed check stops the deployment.
+
 ## Choose a report publisher
 
 1. As a Jira administrator, open **Apps → Manage your apps** to reach **Connected apps** in Atlassian Administration.
