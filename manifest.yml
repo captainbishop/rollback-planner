@@ -47,7 +47,7 @@ modules:
   action:
     - key: get-rollback-plan
       name: Get rollback plan
-      function: get-rollback-plan
+      function: rollback-plan
       actionVerb: GET
       description: Gets the verified rollback order for two dependent services from the Pact evidence on a Jira issue, with the contract result for every step. Returns unknown when evidence is missing or expired.
       inputs:
@@ -58,16 +58,16 @@ modules:
           description: The Jira issue key of the incident, for example OPS-42.
     - key: get-sample-rollback-plan
       name: Get sample rollback plan
-      function: get-sample-rollback-plan
+      function: sample-plan
       actionVerb: GET
       description: Gets a sample rollback plan captured from a real Pact check. Use it only when the person asks for a demo or sample. It does not describe any issue on this site.
       inputs: {}
   function:
     - key: resolver
       handler: index.handler
-    - key: get-rollback-plan
+    - key: rollback-plan
       handler: index.getRollbackPlan
-    - key: get-sample-rollback-plan
+    - key: sample-plan
       handler: index.getSampleRollbackPlan
 resources:
   - key: panel
@@ -77,6 +77,14 @@ permissions:
     - read:jira-work
     - storage:app
 app:
+  rovo:
+    tag: rollback
+    description: Finds the verified order for rolling back two dependent services from a Jira issue
+    keywords:
+      - rollback
+      - incident
+      - pact
+      - contract-tests
   runtime:
     name: nodejs24.x
   id: ari:cloud:ecosystem::app/d26076d3-c22a-425d-9c7a-29e82e9481bf
