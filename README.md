@@ -52,7 +52,7 @@ The workflow starts every version pair and records what happened. A second check
 | Compare two services with Pact | Contract results for both orders, or for one service against the version still running. |
 | Inspect the evidence | Links to your CI run or Pact Broker. The Pact sample includes the original verification and deployment records. |
 | Add the plan to the issue | A comment from your Jira account with the steps, results and evidence link. |
-| Ask Rovo | The same order, reason and step results as the panel, from the **Rollback Planner** agent. |
+| Ask Rovo | The same order, reason and step results as the panel, from the **Rollback Planner** agent. Ask it to add the plan, and it posts the comment for you. |
 | Open the sample incident | A captured report from this repo's live checks, marked as a sample. It needs no publisher or upload. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Missing results and expired reports never produce an order. |
 
@@ -73,7 +73,7 @@ A report can cover up to 12 services and roll back up to eight of them. The app 
 | Surface | Implementation |
 | --- | --- |
 | Jira app | Forge Custom UI, Jira Cloud REST API and Forge storage |
-| Rovo | Forge agent, actions and MCP modules |
+| Rovo | Forge agent, skill, actions and MCP modules |
 | Panel | JavaScript and CSS bundled with Vite |
 | Evidence | Node.js commands for CI results and Pact Broker records |
 | Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker and two pinned Open Policy Agent releases |
@@ -82,8 +82,8 @@ A report can cover up to 12 services and roll back up to eight of them. The app 
 
 - **Your CI** can supply results from contract, integration or smoke tests. Any CI that runs Node.js works. [Use results from your CI](docs/jira-setup.md#use-results-from-your-ci)
 - **Pact Broker** records the deployed versions and published verification results. Rollback targets use Git commit IDs or SHA-256 artifact identifiers.
-- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the plan on that issue. The app writes to Jira only when someone selects **Add to issue**.
-- **Rovo** answers from the plan on the issue, using the asking user's Jira access. The `rovo:mcp` module offers the same read-only tools to custom agents in Rovo Studio. [Ask Rovo](docs/jira-setup.md#ask-rovo)
+- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the plan on that issue. The app writes to Jira only when someone selects **Add to issue** or asks the Rovo agent to add the plan.
+- **Rovo** answers from the plan on the issue, using the asking user's Jira access. The [rollback-order skill](skills/rollback-order/SKILL.md) teaches an agent how to read a plan, and the `rovo:mcp` module offers the read-only tools to custom agents in Rovo Studio. [Ask Rovo](docs/jira-setup.md#ask-rovo)
 - **GitHub Actions** produces the demo evidence archive. Teams can also use the publishing workflow to attach reports with a configured Jira service account. [Jira and CI setup](docs/jira-setup.md#connect-pact-broker-and-jira)
 
 ## Try it in Jira
@@ -129,6 +129,7 @@ To deploy an independent copy or connect your team's CI or broker, follow the [J
 | [app/](app/) | Report validation, evidence expiry and rollback evaluation |
 | [integration/](integration/) | CI results, Pact Broker client and Jira publishing |
 | [src/](src/) and [manifest.yml](manifest.yml) | Forge entry points, resources and permissions |
+| [skills/](skills/) | Rovo skill for finding a rollback order |
 | [web/](web/) | Jira panel, responsive styles and publisher settings |
 | [scripts/](scripts/) | Commands that create and publish reports |
 | [test/](test/) | Order search, expiry, issue binding and input checks |

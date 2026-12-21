@@ -138,6 +138,8 @@ On a site with Rovo, open the **Rollback Planner** agent in Rovo Chat. Ask `Whic
 
 To try the agent before you have a report, ask `Show me the sample incident`.
 
+To save the answer, ask `Add the rollback plan to OPS-42`. The agent posts the same comment as the **Add to issue** button, from your account.
+
 You can also add the app's tools to your own agent in Rovo Studio. `get-rollback-plan` takes an issue key, and `get-sample-rollback-plan` returns the sample. Both are read-only.
 
 ## Get a fresh report

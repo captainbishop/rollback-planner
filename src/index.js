@@ -83,6 +83,16 @@ resolver.define('getPlan', async ({ context }) => {
   return { ...plan, canUpload: issueVisible && context.accountId === trustedAccountId };
 });
 
+async function postPlan(issue, plan) {
+  const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: planComment(plan, issue.key) }),
+  });
+  if (!response.ok) return { error: 'Jira could not add the comment. Check that you can comment on this issue.' };
+  return {};
+}
+
 resolver.define('addToIssue', async ({ context, payload }) => {
   const issue = issueContext(context);
   if (!issue) return { error: 'Open Rollback Planner from a Jira issue.' };
@@ -99,13 +109,7 @@ resolver.define('addToIssue', async ({ context, payload }) => {
   if (plan.kind !== 'chain' && ['consumer', 'provider'].includes(payload?.scope)) plan = selectRollbackScope(plan, payload.scope);
   if (!plan.orders.length) return { error: plan.reason };
 
-  const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}/comment`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body: planComment(plan, issue.key) }),
-  });
-  if (!response.ok) return { error: 'Jira could not add the comment. Check that you can comment on this issue.' };
-  return {};
+  return postPlan(issue, plan);
 });
 
 resolver.define('uploadReport', async ({ context, payload }) => {
@@ -134,19 +138,32 @@ resolver.define('uploadReport', async ({ context, payload }) => {
 
 export const handler = resolver.getDefinitions();
 
-export async function getRollbackPlan(payload) {
+async function planForKey(payload) {
   const requested = payload?.issueKey ?? payload?.context?.jira?.issueKey;
   const issueKey = typeof requested === 'string' ? requested.trim().toUpperCase() : '';
-  if (!issueKeyPattern.test(issueKey)) return summarizePlan(unknownPlan('Provide a Jira issue key, such as OPS-42.'), null);
+  if (!issueKeyPattern.test(issueKey)) return { plan: unknownPlan('Provide a Jira issue key, such as OPS-42.'), issue: { key: null } };
 
   // Jira checks the asking user's access before any stored report is read.
   const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=attachment`);
   if (!response.ok) {
-    return summarizePlan(unknownPlan('Jira could not open ' + issueKey + '. Check the key and your access to the issue.', 'read'), issueKey);
+    return { plan: unknownPlan('Jira could not open ' + issueKey + '. Check the key and your access to the issue.', 'read'), issue: { key: issueKey } };
   }
-  const issue = await response.json();
-  const { plan } = await readIssuePlan({ id: String(issue.id), key: issue.key }, async () => issue.fields?.attachment);
+  const { id, key, fields } = await response.json();
+  const issue = { id: String(id), key };
+  const { plan } = await readIssuePlan(issue, async () => fields?.attachment);
+  return { plan, issue };
+}
+
+export async function getRollbackPlan(payload) {
+  const { plan, issue } = await planForKey(payload);
   return summarizePlan(plan, issue.key);
+}
+
+export async function addRollbackPlan(payload) {
+  const { plan, issue } = await planForKey(payload);
+  if (!plan.orders.length) return { added: false, issue: issue.key, reason: plan.reason };
+  const { error } = await postPlan(issue, plan);
+  return error ? { added: false, issue: issue.key, reason: error } : { added: true, issue: issue.key, answer: summarizePlan(plan, issue.key).answer };
 }
 
 export function getSampleRollbackPlan() {
