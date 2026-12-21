@@ -64,12 +64,14 @@ jobs:
           : "${FORGE_EMAIL:?Add the FORGE_EMAIL repository secret}"
           : "${FORGE_API_TOKEN:?Add the FORGE_API_TOKEN repository secret}"
           : "${FORGE_SITE:?Add the FORGE_SITE repository variable}"
+          site=${FORGE_SITE#https://}
+          site=${site%%/*}
           forge settings set usage-analytics false
           forge lint --environment "$TARGET"
           forge deploy --environment "$TARGET" --non-interactive
           installed=$(forge install list --environment "$TARGET" --json)
-          if grep -qiF "$FORGE_SITE" <<< "$installed"; then
-            forge install --upgrade --environment "$TARGET" --product jira --site "$FORGE_SITE" --confirm-scopes --non-interactive
+          if grep -qiF "$site" <<< "$installed"; then
+            forge install --upgrade --environment "$TARGET" --product jira --site "$site" --confirm-scopes --non-interactive
           else
-            forge install --environment "$TARGET" --product jira --site "$FORGE_SITE" --confirm-scopes --non-interactive
+            forge install --environment "$TARGET" --product jira --site "$site" --confirm-scopes --non-interactive
           fi
