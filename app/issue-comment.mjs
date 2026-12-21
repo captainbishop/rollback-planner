@@ -33,7 +33,7 @@ export function planComment(plan, issueKey) {
         ...(shown.length > 1 ? [paragraph(text(order.order, strong))] : []),
         { type: 'orderedList', content: order.steps.map(stepItem) },
       ]),
-      ...(reasons.length ? [{ type: 'bulletList', content: reasons.map(reason => ({ type: 'listItem', content: [paragraph(text(reason))] })) }] : []),
+      ...(reasons.length ? [paragraph(text(summary.blockedBy?.length ? 'What blocks this rollback' : 'Why the order matters', strong)), { type: 'bulletList', content: reasons.map(reason => ({ type: 'listItem', content: [paragraph(text(reason))] })) }] : []),
       paragraph(
         text('Evidence for ' + summary.environment + ', captured ' + time(summary.capturedAt) + '. '
           + (summary.expiresAt ? 'Check again if anything has been deployed since, or after ' + time(summary.expiresAt) + '. ' : '')),

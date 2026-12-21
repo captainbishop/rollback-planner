@@ -100,6 +100,7 @@ test('the issue comment states the order and marks samples', () => {
   const plan = planChain(servicesReport, Date.parse(servicesReport.capturedAt));
   const comment = JSON.stringify(planComment(plan, 'OPS-42'));
   assert.match(comment, /Recommended order: Deploy Gate first/);
+  assert.match(comment, /Why the order matters/);
   assert.match(comment, /expected 403 but was 202/);
   assert.doesNotMatch(comment, /Sample incident/);
   assert.match(JSON.stringify(planComment({ ...plan, sample: true })), /Sample incident/);
