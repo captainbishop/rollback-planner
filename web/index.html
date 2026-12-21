@@ -20,12 +20,20 @@
         </div>
       </header>
       <p id="upload-status" role="status" aria-live="polite" hidden></p>
+      <div id="sample-banner" class="sample-banner" hidden>
+        <p><strong>Sample incident.</strong> <span id="sample-note">These are real results from this app's own Pact check. They don't apply to this issue.</span></p>
+        <button id="close-sample" type="button">Back to this issue</button>
+      </div>
       <div id="controls" class="assessment-controls" hidden>
         <label id="scope-label" for="scope">Rollback scope</label>
         <select id="scope"><option value="both">Both services</option></select>
         <span id="deadline"></span>
       </div>
       <div id="notice" class="notice" role="status" aria-live="polite">Reading deployment evidence…</div>
+      <div id="sample-offer" class="sample-offer" hidden>
+        <button id="view-sample" type="button">View sample incident</button>
+        <p>See what a finished rollback check looks like.</p>
+      </div>
       <section id="comparison" hidden>
         <h2 class="section-title" id="comparison-title">Rollback orders</h2>
         <div id="orders"></div>

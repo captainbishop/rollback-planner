@@ -49,6 +49,7 @@ The workflow runs both Open Policy Agent releases and publishes the Pact Broker 
 | Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
 | Check a single-service rollback | Supply one rollback target to check it against the peer's current version. |
 | Inspect a step | Full version identifiers, deployment and verification records, and the expected and actual HTTP status codes when Pact reports a status mismatch. |
+| Open the sample incident | A captured report from this repo's live check, marked as a sample. It needs no publisher or upload. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
 
 Open **View step evidence** to inspect the original Pact verification. Team reports link to their broker. The bundled demo captures the verification so you can read it in Jira.
@@ -84,7 +85,15 @@ A passing result covers the published contract for those versions. The responder
 
 ## Try it in Jira
 
-1. As a Jira site administrator, [install Rollback Planner][install] and [choose a report publisher](docs/jira-setup.md#choose-a-report-publisher). On a test site, you can use your own Jira account.
+1. As a Jira site administrator, [install Rollback Planner][install].
+2. Open any Jira issue and add **Rollback Planner** from the issue's apps menu.
+3. Select **View sample incident**.
+
+The sample is a report captured by the [live contract checks][checks]. You can compare both orders, switch to a single service and open the Pact verification behind each step.
+
+### Check your own issue
+
+1. [Choose a report publisher](docs/jira-setup.md#choose-a-report-publisher). On a test site, you can use your own Jira account.
 2. Copy the key of a Jira test issue. [Run the verification workflow](docs/jira-setup.md#run-it-on-github) for that key in a fork, or generate the report locally.
 3. Open **Rollback Planner** on the matching issue as the publisher. Choose **Upload report** and select the unzipped `rollback-evidence.json` within 30 minutes of capture.
 
@@ -117,7 +126,7 @@ To deploy an independent copy or connect your team's broker, follow the [Jira an
 | [src/](src/) and [manifest.yml](manifest.yml) | Forge entry points, resources and permissions |
 | [web/](web/) | Jira panel, responsive styles and publisher settings |
 | [scripts/](scripts/) | Collector and optional Jira attachment publisher |
-| [test/](test/) | Input and fallback checks |
+| [test/](test/) | Decision, expiry, issue binding and input checks |
 | [validation/](validation/) | Live broker and service verification |
 | [.github/workflows/](.github/workflows/) | Build, live verification and evidence publishing |
 | [docs/](docs/) | Setup, architecture and screenshots |

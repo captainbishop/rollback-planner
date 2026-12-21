@@ -59,6 +59,12 @@ button:disabled { opacity: .62; cursor: wait; }
 .assessment-controls label { font-weight: 650; font-size: 13px; }
 #scope { max-width: 100%; }
 #deadline { margin-inline-start: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sample-banner {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+  margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--unknown-soft); color: var(--unknown); font-size: 13px;
+}
+.sample-banner p { flex: 1 1 260px; }
+.sample-offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; color: var(--muted); font-size: 13px; }
 .notice {
   display: flex; align-items: flex-start; gap: 14px; padding: clamp(16px, 2.8vw, 28px);
   margin-top: 16px; background: var(--surface); border: 1px solid var(--line);

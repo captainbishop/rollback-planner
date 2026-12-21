@@ -1,5 +1,6 @@
 import { setPlan } from './assessment.js';
 import { unknownPlan } from '../../app/planner.mjs';
+import { samplePlan } from '../../app/sample-plan.mjs';
 import './style.css';
 import { showSettings } from './settings.js';
 
@@ -7,24 +8,44 @@ const refresh = document.querySelector('#refresh');
 const upload = document.querySelector('#upload');
 const fileInput = document.querySelector('#report-file');
 const uploadStatus = document.querySelector('#upload-status');
+const viewSample = document.querySelector('#view-sample');
+const closeSample = document.querySelector('#close-sample');
 const inForge = window.parent !== window;
+let issuePlan;
+let connected = false;
+
+function showIssue(plan) {
+  issuePlan = plan;
+  upload.hidden = !plan.canUpload;
+  viewSample.classList.toggle('primary', !plan.canUpload);
+  setPlan(plan);
+}
+
+function showSample() {
+  uploadStatus.hidden = refresh.hidden = upload.hidden = true;
+  setPlan(samplePlan());
+  closeSample.focus();
+}
+
+function leaveSample() {
+  refresh.hidden = !connected;
+  showIssue(issuePlan);
+  if (viewSample.offsetParent) viewSample.focus();
+}
 
 function renderUnavailable(reason) {
-  setPlan(unknownPlan(reason));
+  showIssue(unknownPlan(reason));
 }
 
 async function load(invoke) {
-  refresh.disabled = upload.disabled = true;
+  refresh.disabled = upload.disabled = viewSample.disabled = true;
   refresh.querySelector('span').textContent = 'Reading evidence…';
   try {
-    const plan = await invoke('getPlan');
-    upload.hidden = !plan.canUpload;
-    setPlan(plan);
+    showIssue(await invoke('getPlan'));
   } catch {
-    upload.hidden = true;
     renderUnavailable('Jira could not read the report. Reload to retry.');
   } finally {
-    refresh.disabled = upload.disabled = false;
+    refresh.disabled = upload.disabled = viewSample.disabled = false;
     refresh.querySelector('span').textContent = 'Reload report';
   }
 }
@@ -65,6 +86,7 @@ async function start() {
       await showSettings(invoke);
       return;
     }
+    connected = true;
     refresh.hidden = false;
     refresh.addEventListener('click', () => load(invoke));
     upload.addEventListener('click', () => fileInput.click());
@@ -76,7 +98,11 @@ async function start() {
 }
 
 if (inForge) {
+  viewSample.addEventListener('click', showSample);
+  closeSample.addEventListener('click', leaveSample);
   void start();
 } else {
-  renderUnavailable('Open the planner in a Jira issue to load evidence from your Pact Broker.');
+  document.querySelector('#sample-note').textContent = "These are real results from this app's own Pact check. In Jira, the panel shows the evidence for the open issue.";
+  closeSample.hidden = true;
+  setPlan(samplePlan());
 }

@@ -196,6 +196,8 @@ function draw() {
   const plan = selectRollbackScope(snapshot, selected);
   const hasEvidence = Boolean(plan.orders.length);
   for (const id of ['controls', 'comparison', 'observed']) field(id).hidden = !hasEvidence;
+  field('sample-offer').hidden = hasEvidence;
+  field('sample-banner').hidden = !plan.sample;
   field('environment').textContent = plan.environment ?? 'Deployment evidence';
   const notice = field('notice');
   notice.className = 'notice ' + plan.status;
@@ -218,7 +220,7 @@ function draw() {
   field('comparison-title').textContent = selected === 'both' ? 'Compare rollback orders' : 'Rollback step';
   field('orders').replaceChildren(...ordered.map(order => orderCard(order, plan.source)));
   field('deployments').replaceChildren(...(hasEvidence ? [deploymentTable(plan.deployments, selected)] : []));
-  field('deadline').textContent = hasEvidence ? 'Evidence expires at ' + new Date(plan.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  field('deadline').textContent = hasEvidence && !plan.sample ? 'Evidence expires at ' + new Date(plan.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const source = field('source');
   source.replaceChildren();
   if (hasEvidence) {
@@ -245,7 +247,7 @@ export function setPlan(plan) {
       const { current, target } = plan.deployments[role];
       if (target) choices.push(new Option(current.name + ' only', role));
     }
-    expiryTimer = setTimeout(draw, plan.expiresAt - Date.now());
+    if (!plan.sample) expiryTimer = setTimeout(draw, plan.expiresAt - Date.now());
   }
   scope.replaceChildren(...choices);
   scope.hidden = field('scope-label').hidden = choices.length < 2;
