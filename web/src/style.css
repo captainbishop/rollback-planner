@@ -111,6 +111,7 @@ button:disabled { opacity: .62; cursor: wait; }
 .step.fail .check { color: var(--fail); }
 .step.unknown .check { color: var(--unknown); }
 .pair { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.pair a { white-space: nowrap; }
 code, dd { font-family: var(--mono); font-size: .94em; }
 .proof { margin-top: 3px; font-size: 13px; }
 .archive-hint { margin: 4px 0; color: var(--muted); }
