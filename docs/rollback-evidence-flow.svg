@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 612" role="img" aria-labelledby="diagram-title diagram-description">
   <title id="diagram-title">Rollback Planner evidence flow</title>
-  <desc id="diagram-description">The collector queries Pact Broker and creates a report for one Jira issue. Team CI can attach it to the issue, or the trusted publisher can upload it into Forge storage. The resolver checks issue access and selects the newest trusted report. The planner checks the issue key and report freshness before the panel displays the rollback assessment and source records.</desc>
+  <desc id="diagram-description">The collector records test results for each pair of versions, from Pact Broker or any CI checks, in a report for one Jira issue. Team CI can attach the report to the issue, or the trusted publisher can upload it into Forge storage. The resolver checks issue access and selects the newest trusted report. The planner checks the issue key and report freshness, then searches every rollback order. The Jira panel shows the recommended order and can add the plan to the issue as a comment.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#4d5a9e"/>
@@ -44,21 +44,21 @@
     <text class="label" x="42" y="54">EVIDENCE COLLECTION</text>
     <g transform="translate(42 66)">
       <rect class="card" width="328" height="100" rx="9"/>
-      <text class="heading" x="18" y="30">Pact Broker</text>
-      <text class="detail" x="18" y="56">Current and target deployments</text>
-      <text class="detail" x="18" y="78">Published contract results</text>
+      <text class="heading" x="18" y="30">Test results</text>
+      <text class="detail" x="18" y="56">Pact Broker, or any CI checks</text>
+      <text class="detail" x="18" y="78">Current and target versions</text>
     </g>
     <g transform="translate(396 66)">
       <rect class="card" width="328" height="100" rx="9"/>
       <text class="heading" x="18" y="30">Evidence collector</text>
-      <text class="detail" x="18" y="56">Checks each requested version pair</text>
-      <text class="detail" x="18" y="78">Rechecks current deployments</text>
+      <text class="detail" x="18" y="56">Records each version pair</text>
+      <text class="detail" x="18" y="78">Ties the report to one issue</text>
     </g>
     <g transform="translate(750 66)">
       <rect class="report" width="328" height="100" rx="9"/>
       <text class="heading" x="18" y="30">Issue-bound report</text>
       <text class="file" x="18" y="56">rollback-evidence.json</text>
-      <text class="detail" x="18" y="78">Capture time and record references</text>
+      <text class="detail" x="18" y="78">Capture time and source links</text>
     </g>
   </g>
 
@@ -79,7 +79,7 @@
   </g>
 
   <g aria-label="Jira assessment">
-    <text class="label" x="42" y="458">JIRA ASSESSMENT</text>
+    <text class="label" x="42" y="458">IN JIRA</text>
     <g transform="translate(42 470)">
       <rect class="card" width="328" height="100" rx="9"/>
       <text class="heading" x="18" y="30">Forge resolver</text>
@@ -90,13 +90,13 @@
       <rect class="card" width="328" height="100" rx="9"/>
       <text class="heading" x="18" y="30">Rollback planner</text>
       <text class="detail" x="18" y="56">Enforces the 30-minute window</text>
-      <text class="detail" x="18" y="78">Evaluates each version pair</text>
+      <text class="detail" x="18" y="78">Searches every rollback order</text>
     </g>
     <g transform="translate(750 470)">
       <rect class="panel" width="328" height="100" rx="9"/>
       <text class="heading light" x="18" y="30">Jira issue panel</text>
-      <text class="light-detail" x="18" y="56">Both orders or one service</text>
-      <text class="light-detail" x="18" y="78">Step results and source records</text>
+      <text class="light-detail" x="18" y="56">Recommended order and reasons</text>
+      <text class="light-detail" x="18" y="78">Adds the plan as a comment</text>
     </g>
   </g>
 </svg>

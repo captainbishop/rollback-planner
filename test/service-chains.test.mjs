@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fixedVersion, planChain } from '../app/chain-planner.mjs';
 import { decision } from '../app/decision.mjs';
+import { parseReportUpload } from '../app/jira-evidence.mjs';
+import { servicesReport } from '../app/sample-services-report.mjs';
 import { reportFromResults } from '../integration/ci-results.mjs';
 
 const now = Date.now();
@@ -83,4 +85,12 @@ test('a report needs fixed versions and declared dependencies', () => {
   for (const version of ['2.4.0', 'v2.4.0', 'release-91', 'a'.repeat(39) + '1']) assert.equal(fixedVersion(version), true);
   assert.throws(() => assess([service('A'), service('B')], [], []), /depend on each other/);
   assert.throws(() => assess([service('A'), { name: 'B', current: '2', target: 'latest' }], [['A', 'B']], []), /fixed version for B/);
+});
+
+test('three running services have one order that passes', () => {
+  const plan = planChain(servicesReport, Date.parse(servicesReport.capturedAt));
+  assert.deepEqual(plan.orders[0].steps.map(step => step.name), ['Deploy Gate', 'Release Review', 'Open Policy Agent']);
+  assert.deepEqual(plan.orderCount, { passing: 1, total: 6 });
+  assert.equal(planChain(servicesReport, plan.expiresAt).problem, 'expired');
+  assert.match(parseReportUpload(JSON.stringify(servicesReport), 'OPS-42', Date.parse(servicesReport.capturedAt)).error, /different issue/);
 });

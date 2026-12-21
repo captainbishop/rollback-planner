@@ -64,6 +64,11 @@ button:disabled { opacity: .62; cursor: wait; }
   margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--unknown-soft); color: var(--unknown); font-size: 13px;
 }
 .sample-banner p { flex: 1 1 260px; }
+.sample-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample-actions select { max-width: 100%; }
+.reasons { margin: 0; padding: 4px 16px 14px; list-style: none; }
+.reasons li { padding-top: 12px; }
+.reasons h4 { font-size: 14px; font-weight: 650; line-height: 1.55; }
 .sample-offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; color: var(--muted); font-size: 13px; }
 .notice {
   display: flex; align-items: flex-start; gap: 14px; padding: clamp(16px, 2.8vw, 28px);

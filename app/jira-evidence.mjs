@@ -1,4 +1,5 @@
-import { planRollback, unknownPlan } from './planner.mjs';
+import { planReport } from './plan-report.mjs';
+import { unknownPlan } from './planner.mjs';
 
 export const reportFilename = 'rollback-evidence.json';
 const maxReportBytes = 64_000;
@@ -16,7 +17,7 @@ export function parseReportUpload(contents, issueKey, now = Date.now()) {
   if (report?.issueKey !== issueKey) {
     return { error: 'This report is for a different issue. Generate a report for ' + issueKey + ' and upload it here.' };
   }
-  const plan = planRollback(report, now);
+  const plan = planReport(report, now);
   return plan.orders.length ? { report } : { error: plan.reason };
 }
 
@@ -41,7 +42,7 @@ export async function loadIssuePlan({ issueKey, trustedAccountId, readAttachment
       if (upload.report?.issueKey !== issueKey) {
         return unknownPlan('Ask the report publisher to generate a report for ' + issueKey + '.', 'wrong-issue');
       }
-      return planRollback(upload.report, now);
+      return planReport(upload.report, now);
     }
     if (!attachment) {
       return unknownPlan('Ask the configured publisher to collect evidence for ' + issueKey + '.', 'missing');
@@ -59,7 +60,7 @@ export async function loadIssuePlan({ issueKey, trustedAccountId, readAttachment
     if (captureTime > uploadTime + 60_000 || uploadTime - captureTime > 30 * 60_000) {
       return unknownPlan('The latest report has an inconsistent capture or upload time.');
     }
-    return planRollback(report, now);
+    return planReport(report, now);
   } catch {
     return unknownPlan('Reload the report to retry. Check your access to this issue if the problem persists.', 'read');
   }

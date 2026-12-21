@@ -1,16 +1,19 @@
 flowchart TB
-    broker["Pact Broker<br/>Deployment records and contract results"]
-    collector["Evidence collector<br/>Checks each requested version pair and rechecks current deployments"]
-    report["Issue-bound report<br/>Capture time and record references"]
+    results["Test results<br/>Pact Broker, or any CI checks"]
+    collector["Evidence collector<br/>Records each version pair for one issue"]
+    report["Issue-bound report<br/>Capture time and source links"]
     attachment["Jira attachment<br/>Team CI publishes to the issue"]
     storage["Forge storage<br/>Trusted publisher uploads through the panel"]
     resolver["Forge resolver<br/>Checks viewer access and selects the latest trusted report"]
-    planner["Rollback planner<br/>Enforces the 30-minute window and evaluates each version pair"]
-    panel["Jira issue panel<br/>Both orders or one service, with step results and source records"]
+    planner["Rollback planner<br/>Enforces the 30-minute window and searches every order"]
+    panel["Jira issue panel<br/>Recommended order and reasons, with the plan as a comment"]
+    rovo["Rovo agent and MCP tools<br/>The same plan in chat"]
 
-    broker --> collector --> report
+    results --> collector --> report
     report --> attachment
     report --> storage
     attachment --> resolver
     storage --> resolver
-    resolver --> planner --> panel
+    resolver --> planner
+    planner --> panel
+    planner --> rovo

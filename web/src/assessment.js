@@ -1,5 +1,5 @@
 import { selectRollbackScope } from '../../app/planner.mjs';
-import { decision, shortVersion } from '../../app/decision.mjs';
+import { blockerText, decision, ruleText, shortLabel, shortVersion } from '../../app/decision.mjs';
 import { archiveRecordPath } from '../../app/record-archive.mjs';
 
 const field = id => document.getElementById(id);
@@ -31,11 +31,13 @@ function sourceLink(text, url) {
   return link;
 }
 
-function version(record) {
-  const code = element('code', '', shortVersion(record));
-  code.title = record.version;
+function versionLabel(value) {
+  const code = element('code', '', shortLabel(value));
+  code.title = value;
   return code;
 }
+
+const version = record => versionLabel(record.version);
 
 function recordView(url, archive, linkLabel, savedLabel) {
   if (!archive) return sourceLink(linkLabel + ' ↗', url);
@@ -124,7 +126,7 @@ function orderCard(order, source) {
   return card;
 }
 
-function deploymentTable(records, selected) {
+function versionTable(rows) {
   const table = element('table', 'deployments');
   const head = table.createTHead().insertRow();
   for (const label of ['Service', 'Current version', 'After rollback']) {
@@ -133,26 +135,86 @@ function deploymentTable(records, selected) {
     head.append(th);
   }
   const body = table.createTBody();
-  for (const role of ['consumer', 'provider']) {
-    const { current, target } = records[role];
+  for (const { name, current, target } of rows) {
     const row = body.insertRow();
-    const name = element('th', '', current.name);
-    name.scope = 'row';
-    row.append(name);
-    row.insertCell().append(version(current));
-    const after = row.insertCell();
-    if (target && (selected === 'both' || selected === role)) after.append(version(target));
-    else after.append(element('span', 'held', 'Unchanged'));
+    const heading = element('th', '', name);
+    heading.scope = 'row';
+    row.append(heading);
+    row.insertCell().append(versionLabel(current));
+    row.insertCell().append(target ? versionLabel(target) : element('span', 'held', 'Unchanged'));
   }
   return table;
+}
+
+function deploymentTable(records, selected) {
+  return versionTable(['consumer', 'provider'].map(role => {
+    const { current, target } = records[role];
+    return {
+      name: current.name,
+      current: current.version,
+      target: target && (selected === 'both' || selected === role) ? target.version : null,
+    };
+  }));
+}
+
+function card(title, status, label) {
+  const item = element('article', 'order ' + status);
+  const header = element('header', 'order-header');
+  header.append(element('h3', '', title), element('span', 'badge', label));
+  item.append(header);
+  return item;
+}
+
+function chainSteps({ steps, status }) {
+  const item = card(steps.length === 1 ? 'Rollback step' : 'Rollback steps', status, labels[status]);
+  const list = element('ol', 'steps');
+  for (const step of steps) {
+    const row = element('li', 'step ' + step.result);
+    const body = element('div', 'step-body');
+    const heading = element('div', 'step-heading');
+    heading.append(element('h4', '', 'Roll back ' + step.name), element('span', 'check', checkLabels[step.result]));
+    body.append(heading);
+    if (!step.checks.length) body.append(element('p', 'pair', 'No other service in this report depends on it.'));
+    for (const { consumer, provider, result, detail, url } of step.checks) {
+      const pair = element('p', 'pair');
+      pair.append(consumer.name + ' ', version(consumer), ' × ', provider.name + ' ', version(provider));
+      const note = element('p', 'pair' + (result === 'fail' ? ' mismatch' : ''), detail);
+      if (url) note.append(' ', sourceLink('Open check ↗', url));
+      body.append(pair, note);
+    }
+    row.append(body);
+    list.append(row);
+  }
+  item.append(list);
+  return item;
+}
+
+function chainReasons({ rules, blockers }) {
+  if (!rules.length && !blockers.length) return null;
+  const item = card(blockers.length ? 'What blocks this rollback' : 'Why the order matters', 'conflict', 'Conflicts found');
+  const list = element('ul', 'reasons');
+  for (const blocker of blockers) {
+    const row = element('li');
+    row.append(element('h4', '', blocker.services.join(' and ')), element('p', 'pair', blockerText(blocker)));
+    list.append(row);
+  }
+  for (const rule of rules) {
+    const row = element('li');
+    row.append(element('h4', '', rule.before + ' before ' + rule.after), element('p', 'pair', ruleText(rule)));
+    list.append(row);
+  }
+  item.append(list);
+  return item;
 }
 
 function draw() {
   if (!snapshot) return;
   const selected = scope.value;
-  const plan = selectRollbackScope(snapshot, selected);
+  const chain = snapshot.kind === 'chain';
+  const plan = selectRollbackScope(snapshot, chain ? 'both' : selected);
   const hasEvidence = Boolean(plan.orders.length);
-  for (const id of ['controls', 'comparison', 'observed']) field(id).hidden = !hasEvidence;
+  for (const id of ['comparison', 'observed', 'controls']) field(id).hidden = !hasEvidence;
+  if (chain && plan.sample) field('controls').hidden = true;
   field('sample-offer').hidden = hasEvidence;
   field('sample-banner').hidden = !plan.sample;
   field('environment').textContent = plan.environment ?? 'Deployment evidence';
@@ -168,20 +230,26 @@ function draw() {
     ?? (plan.orders.length === 1 ? plan.orders[0] : null);
   if (path) {
     const metric = element('div', 'metric');
-    const passed = path.steps.filter(step => step.check.result === 'pass').length;
+    const passed = path.steps.filter(step => (step.check ?? step).result === 'pass').length;
     const caption = path.steps.length === 1 ? 'step passed' : 'steps passed';
     metric.append(element('strong', '', passed + '/' + path.steps.length), element('span', '', caption));
     notice.append(metric);
   }
   const ordered = [...plan.orders].sort((a, b) => Number(b.id === plan.recommendedOrder) - Number(a.id === plan.recommendedOrder));
-  field('comparison-title').textContent = selected === 'both' ? 'Compare rollback orders' : 'Rollback step';
-  field('orders').replaceChildren(...ordered.map(order => orderCard(order, plan.source)));
-  field('deployments').replaceChildren(...(hasEvidence ? [deploymentTable(plan.deployments, selected)] : []));
+  if (plan.kind === 'chain') {
+    field('comparison-title').textContent = plan.status === 'verified' ? 'Rollback plan' : 'Closest order';
+    field('orders').replaceChildren(...[chainSteps(plan.orders[0]), chainReasons(plan)].filter(Boolean));
+    field('deployments').replaceChildren(versionTable(plan.services));
+  } else {
+    field('comparison-title').textContent = selected === 'both' ? 'Compare rollback orders' : 'Rollback step';
+    field('orders').replaceChildren(...ordered.map(order => orderCard(order, plan.source)));
+    field('deployments').replaceChildren(...(hasEvidence ? [deploymentTable(plan.deployments, selected)] : []));
+  }
   field('deadline').textContent = hasEvidence && !plan.sample ? 'Evidence expires at ' + new Date(plan.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const source = field('source');
   source.replaceChildren();
   if (hasEvidence) {
-    source.append(element('span', '', 'Pact Broker · captured ' + new Date(plan.capturedAt).toLocaleString()));
+    source.append(element('span', '', (plan.kind === 'chain' ? 'CI checks' : 'Pact Broker') + ' · captured ' + new Date(plan.capturedAt).toLocaleString()));
     if (plan.source.url) source.append(sourceLink('Open CI run ↗', plan.source.url));
     else source.append(element('span', '', 'Run ' + plan.source.runId));
   } else if (plan.problem === 'publisher') {
@@ -198,6 +266,7 @@ export function setPlan(plan) {
   snapshot = plan;
   clearTimeout(expiryTimer);
   const choices = [];
+  if (plan.kind === 'chain' && !plan.sample) expiryTimer = setTimeout(draw, plan.expiresAt - Date.now());
   if (plan.deployments && plan.expiresAt > Date.now()) {
     if (plan.orders.length > 1) choices.push(new Option('Both services', 'both'));
     for (const role of ['consumer', 'provider']) {

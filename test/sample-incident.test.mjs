@@ -4,7 +4,7 @@ import { selectRollbackScope } from '../app/planner.mjs';
 import { samplePlan } from '../app/sample-plan.mjs';
 
 test('the sample keeps its captured result and stays marked as a sample', () => {
-  const plan = samplePlan();
+  const plan = samplePlan('pact');
   assert.equal(plan.sample, true);
   assert.equal(plan.recommendedOrder, 'consumer-first');
   assert.equal(selectRollbackScope(plan, 'provider').sample, true);

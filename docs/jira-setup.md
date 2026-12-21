@@ -130,7 +130,7 @@ When Pact records an HTTP status mismatch, the collector can include the expecte
 
 ## Ask Rovo
 
-On a site with Rovo, open the **Rollback Planner** agent in Rovo Chat. Ask `Which service should I roll back first on OPS-42?` with your own issue key. The agent reads the same report as the panel and returns the order, the reason and each step's contract result. If the evidence is missing or expired, it says that no order is verified.
+On a site with Rovo, open the **Rollback Planner** agent in Rovo Chat. Ask `Which service should I roll back first on OPS-42?` with your own issue key. The agent reads the same report as the panel and returns the order, the reason and the result of each step. If the evidence is missing or expired, it says that no order is verified.
 
 To try the agent before you have a report, ask `Show me the sample incident`.
 

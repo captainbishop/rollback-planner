@@ -4,9 +4,9 @@
 
 # Rollback Planner for Jira
 
-When two dependent services need to roll back during an outage, the on-call engineer has to decide which one goes first. Even if the two target versions work together, the first rollback can leave one service running a version its peer can't work with.
+When several services need to roll back during an outage, the on-call engineer has to decide which one goes first. The older versions may work together, but they can't all switch at once. Partway through, an old version runs beside a new one, and that pair might not work.
 
-Rollback Planner puts the Pact contract results for both orders on the incident's Jira issue. If only one service needs to roll back, it checks that target against the version still running.
+Rollback Planner looks for an order that passes at every step and shows it on the incident's Jira issue. It works with Pact contract results, or with any test your CI can run on a pair of versions.
 
 <p align="center">
   <a href="manifest.yml"><img src="https://img.shields.io/badge/Atlassian-Forge-1868DB?style=flat-square" alt="Atlassian Forge manifest"></a>
@@ -31,43 +31,41 @@ Rollback Planner puts the Pact contract results for both orders on the incident'
 
 ## See a rollback check
 
-In the live contract check, rolling back Open Policy Agent first leaves the newer Release Review policy running against Open Policy Agent 0.37.2, which rejects it with HTTP 400. Rolling back Release Review first installs the earlier policy while Open Policy Agent is still on its current version. That policy passes against both versions.
+The live check runs three services. Deploy Gate asks Release Review whether someone can deploy, and Release Review gets its decision from Open Policy Agent. All three need to go back a version, and only one of the six possible orders passes.
 
-| Rollback order | First step, with the peer still on its current version | Second step, with both on their targets |
-| --- | --- | --- |
-| Release Review first | Passed | Passed |
-| Open Policy Agent first | Failed | Passed |
+| If this goes first | What happens |
+| --- | --- |
+| Deploy Gate | Passes. Release Review and Open Policy Agent can follow, in that order. |
+| Release Review | Its older version ignores roles, so the current Deploy Gate lets a viewer deploy. Expected 403 but was 202. |
+| Open Policy Agent | Its older version rejects the current Release Review policy. Expected 200 but was 400. |
 
-The workflow runs both Open Policy Agent releases and publishes the Pact Broker responses. Open a recent successful run to see the decision and download the original records. GitHub keeps each evidence archive for seven days. [Live contract checks][checks]
+The workflow starts every version pair and records what happened. A second check runs Release Review and Open Policy Agent through a live Pact Broker. Open a recent successful run to read both reports. [Live checks][checks]
 
-![Rollback Planner showing Release Review first and a failed first step in the reverse order](docs/rollback-orders.png)
+![Rollback Planner recommending Deploy Gate first, with the two conflicts that block the other orders](docs/rollback-orders.png)
 
 ## What you can do today
 
 | Action | What Jira shows |
 | --- | --- |
-| Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
-| Check a single-service rollback | Supply one rollback target to check it against the peer's current version. |
-| Inspect a step | Full version identifiers, deployment and verification records, and the expected and actual HTTP status codes when Pact reports a status mismatch. |
+| Plan a rollback for several services | An order that passes every step, how many of the possible orders pass, and the failed check behind each conflict. |
+| Include services that stay put | A conflict if a service you aren't rolling back fails with one of the targets. |
+| Compare two services with Pact | Contract results for both orders, or for one service against the version still running. |
+| Inspect the evidence | Links to your CI run or Pact Broker. The Pact sample includes the original verification and deployment records. |
 | Ask Rovo | The same order, reason and step results as the panel, from the **Rollback Planner** agent. |
-| Open the sample incident | A captured report from this repo's live check, marked as a sample. It needs no publisher or upload. |
-| Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
+| Open the sample incident | A captured report from this repo's live checks, marked as a sample. It needs no publisher or upload. |
+| Review freshness | The capture time and the end of the 30-minute decision window. Missing results and expired reports never produce an order. |
 
-Open **View step evidence** to inspect the original Pact verification. Team reports link to their broker. The bundled demo captures the verification so you can read it in Jira.
-
-![Open Policy Agent-only rollback showing the captured mismatch, expected 200 but was 400](docs/failed-step-evidence.png)
-
-A passing result covers the published contract for those versions. The responder decides and carries out the rollback.
+A report can cover up to 12 services and roll back up to eight of them. The app checks services in pairs, so it won't catch a failure that needs three particular versions running together. The responder decides and carries out the rollback.
 
 ## Architecture
 
-[![Rollback evidence flows from Pact Broker to an issue-bound report, reaches Forge through a Jira attachment or a panel upload, and is assessed on the Jira issue.](docs/rollback-evidence-flow.png?v=4b5329631ef4)](docs/rollback-evidence-flow.svg?v=4b5329631ef4)
+[![Test results go into a report for one Jira issue, reach Forge through a Jira attachment or a panel upload, and become a rollback plan on the issue.](docs/rollback-evidence-flow.png?v=fb8a891475b9)](docs/rollback-evidence-flow.svg?v=fb8a891475b9)
 
-[Full-size diagram](docs/rollback-evidence-flow.svg?v=4b5329631ef4) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
+[Full-size diagram](docs/rollback-evidence-flow.svg?v=fb8a891475b9) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
 
-- **Collect.** The collector checks each supplied target against the peer's current version. When both targets are supplied, it also checks them together. It reads the current deployments again and stops if either changed during collection. [Pact Broker client](integration/pact-broker.mjs)
+- **Collect.** Your CI lists the services, their versions, which ones depend on each other, and the result for each version pair. The command checks the file and creates the report. [CI results](integration/ci-results.mjs) For two services with Pact, the collector reads the deployments and contract results from your broker. It reads the deployments again at the end and stops if either changed. [Pact Broker client](integration/pact-broker.mjs)
 - **Publish.** Team CI can attach the issue-bound report to Jira. The configured publisher can also upload it in the panel, which checks the account's Jira issue and attachment permissions before saving the report in Forge. [Jira and CI setup](docs/jira-setup.md)
-- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then evaluates the rollback from the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Rollback planner](app/planner.mjs)
+- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then searches the rollback orders using the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Service chains](app/chain-planner.mjs) · [Pact pairs](app/planner.mjs)
 
 ## Technology stack
 
@@ -76,13 +74,14 @@ A passing result covers the published contract for those versions. The responder
 | Jira app | Forge Custom UI, Jira Cloud REST API and Forge storage |
 | Rovo | Forge agent, actions and MCP modules |
 | Panel | JavaScript and CSS bundled with Vite |
-| Evidence | Node.js collector, Pact Broker deployment records and verification matrix |
+| Evidence | Node.js commands for CI results and Pact Broker records |
 | Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker and two pinned Open Policy Agent releases |
 
 ## What each integration does
 
+- **Your CI** can supply results from contract, integration or smoke tests. Any CI that runs Node.js works. [Use results from your CI](docs/jira-setup.md#use-results-from-your-ci)
 - **Pact Broker** records the deployed versions and published verification results. Rollback targets use Git commit IDs or SHA-256 artifact identifiers.
-- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the assessment on that issue.
+- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the plan on that issue.
 - **Rovo** answers from the plan on the issue, using the asking user's Jira access. The `rovo:mcp` module offers the same read-only tools to custom agents in Rovo Studio. [Ask Rovo](docs/jira-setup.md#ask-rovo)
 - **GitHub Actions** produces the demo evidence archive. Teams can also use the publishing workflow to attach reports with a configured Jira service account. [Jira and CI setup](docs/jira-setup.md#connect-pact-broker-and-jira)
 
@@ -92,7 +91,7 @@ A passing result covers the published contract for those versions. The responder
 2. Open any Jira issue and add **Rollback Planner** from the issue's apps menu.
 3. Select **View sample incident**.
 
-The sample is a report captured by the [live contract checks][checks]. You can compare both orders, switch to a single service and open the Pact verification behind each step.
+The sample is a report captured by the [live checks][checks]. Use the menu beside it to switch between the three-service plan and the two-service Pact comparison.
 
 If your site has Rovo, open the **Rollback Planner** agent and ask `Show me the sample incident`.
 
@@ -120,19 +119,19 @@ Generate a fresh report with the bundled verifier on Linux or Ubuntu on WSL. It 
 bash validation/run.sh YOUR-123
 ```
 
-To deploy an independent copy or connect your team's broker, follow the [Jira and CI setup guide](docs/jira-setup.md).
+To deploy an independent copy or connect your team's CI or broker, follow the [Jira and CI setup guide](docs/jira-setup.md).
 
 ## Repo layout
 
 | Path | Contents |
 | --- | --- |
 | [app/](app/) | Report validation, evidence expiry and rollback evaluation |
-| [integration/](integration/) | Pact Broker client and CI source identity |
+| [integration/](integration/) | CI results, Pact Broker client and Jira publishing |
 | [src/](src/) and [manifest.yml](manifest.yml) | Forge entry points, resources and permissions |
 | [web/](web/) | Jira panel, responsive styles and publisher settings |
-| [scripts/](scripts/) | Collector and optional Jira attachment publisher |
-| [test/](test/) | Decision, expiry, issue binding and input checks |
-| [validation/](validation/) | Live broker and service verification |
+| [scripts/](scripts/) | Commands that create and publish reports |
+| [test/](test/) | Order search, expiry, issue binding and input checks |
+| [validation/](validation/) | Live checks for three services and a Pact Broker |
 | [.github/workflows/](.github/workflows/) | Build, live verification and evidence publishing |
 | [docs/](docs/) | Setup, architecture and screenshots |
 

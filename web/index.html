@@ -14,15 +14,21 @@
           <div><h1>Rollback Planner</h1><p class="location" id="environment">Deployment evidence</p></div>
         </div>
         <div class="report-actions">
-          <button id="upload" class="primary" type="button" hidden>Upload report</button>
+          <button id="upload" type="button" hidden>Upload report</button>
           <input id="report-file" type="file" accept="application/json,.json" hidden>
           <button id="refresh" type="button" hidden><span>Reload report</span></button>
         </div>
       </header>
       <p id="upload-status" role="status" aria-live="polite" hidden></p>
       <div id="sample-banner" class="sample-banner" hidden>
-        <p><strong>Sample incident.</strong> <span id="sample-note">These are real results from this app's own Pact check. They don't apply to this issue.</span></p>
-        <button id="close-sample" type="button">Back to this issue</button>
+        <p><strong>Sample incident.</strong> <span id="sample-note">These are real results from this app's own checks. They don't apply to this issue.</span></p>
+        <div class="sample-actions">
+          <select id="sample-choice" aria-label="Sample incident">
+            <option value="services">Three services</option>
+            <option value="pact">Two services with Pact records</option>
+          </select>
+          <button id="close-sample" type="button">Back to this issue</button>
+        </div>
       </div>
       <div id="controls" class="assessment-controls" hidden>
         <label id="scope-label" for="scope">Rollback scope</label>

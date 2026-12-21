@@ -10,6 +10,7 @@ const fileInput = document.querySelector('#report-file');
 const uploadStatus = document.querySelector('#upload-status');
 const viewSample = document.querySelector('#view-sample');
 const closeSample = document.querySelector('#close-sample');
+const sampleChoice = document.querySelector('#sample-choice');
 const inForge = window.parent !== window;
 let issuePlan;
 let connected = false;
@@ -17,17 +18,18 @@ let connected = false;
 function showIssue(plan) {
   issuePlan = plan;
   upload.hidden = !plan.canUpload;
+  upload.classList.toggle('primary', !plan.orders.length);
   viewSample.classList.toggle('primary', !plan.canUpload);
   setPlan(plan);
 }
 
 function showSample() {
   uploadStatus.hidden = refresh.hidden = upload.hidden = true;
-  setPlan(samplePlan());
-  closeSample.focus();
+  setPlan(samplePlan(sampleChoice.value));
 }
 
 function leaveSample() {
+  uploadStatus.hidden = true;
   refresh.hidden = !connected;
   showIssue(issuePlan);
   if (viewSample.offsetParent) viewSample.focus();
@@ -97,12 +99,13 @@ async function start() {
   }
 }
 
+sampleChoice.addEventListener('change', showSample);
 if (inForge) {
   viewSample.addEventListener('click', showSample);
   closeSample.addEventListener('click', leaveSample);
   void start();
 } else {
-  document.querySelector('#sample-note').textContent = "These are real results from this app's own Pact check. In Jira, the panel shows the evidence for the open issue.";
+  document.querySelector('#sample-note').textContent = "These are real results from this app's own checks. In Jira, the panel shows the evidence for the open issue.";
   closeSample.hidden = true;
-  setPlan(samplePlan());
+  showSample();
 }
