@@ -1,61 +1,18 @@
 import { collectEvidence } from '../integration/pact-broker.mjs';
 import { reportSource } from '../integration/report-source.mjs';
-import { reportFilename } from '../app/jira-evidence.mjs';
+import { publishEvidence, requireIssueKey } from '../integration/jira-attachment.mjs';
 import { planRollback } from '../app/planner.mjs';
 
-async function jiraApiRoot(site, scopedToken) {
-  if (!scopedToken) return site;
-
-  const response = await fetch(site + '/_edge/tenant_info', {
-    headers: { Accept: 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error('Atlassian could not look up the Jira site ID (HTTP ' + response.status + ').');
-  const { cloudId } = await response.json();
-  if (typeof cloudId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(cloudId)) {
-    throw new Error('Atlassian returned an invalid Jira site ID.');
-  }
-  return 'https://api.atlassian.com/ex/jira/' + cloudId;
-}
-
-async function publishEvidence(report) {
-  const { JIRA_BASE_URL, JIRA_CI_EMAIL, JIRA_CI_API_TOKEN, JIRA_CI_SCOPED_TOKEN } = process.env;
-  if (!/^https:\/\/[a-z0-9][a-z0-9-]*\.atlassian\.net\/?$/i.test(JIRA_BASE_URL ?? '')
-    || !JIRA_CI_EMAIL || !JIRA_CI_API_TOKEN) {
-    throw new Error('Set the Jira Cloud URL and CI account credentials before publishing.');
-  }
-
-  const data = new FormData();
-  data.set('file', new Blob([JSON.stringify(report)], { type: 'application/json' }), reportFilename);
-  const site = JIRA_BASE_URL.replace(/\/$/, '');
-  const apiRoot = await jiraApiRoot(site, JIRA_CI_SCOPED_TOKEN === 'true');
-  const authorization = 'Basic ' + Buffer.from(JIRA_CI_EMAIL + ':' + JIRA_CI_API_TOKEN).toString('base64');
-  const response = await fetch(apiRoot + '/rest/api/3/issue/' + report.issueKey + '/attachments', {
-    method: 'POST',
-    headers: { Authorization: authorization, 'X-Atlassian-Token': 'no-check' },
-    body: data,
-    redirect: 'error',
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) throw new Error('Jira rejected the report (HTTP ' + response.status + ').');
-  await response.body?.cancel();
-  console.log('Attached the evidence to ' + report.issueKey + '.');
-}
-
 async function run() {
-  const { JIRA_ISSUE_KEY } = process.env;
-  if (!/^[A-Z][A-Z0-9_]{0,20}-[1-9]\d*$/.test(JIRA_ISSUE_KEY ?? '')) {
-    throw new Error('Set JIRA_ISSUE_KEY to the Jira issue that will receive the report.');
-  }
-  const evidence = await collectEvidence(process.env, JIRA_ISSUE_KEY, reportSource('cli'));
+  const issueKey = requireIssueKey(process.env.JIRA_ISSUE_KEY);
+  const evidence = await collectEvidence(process.env, issueKey, reportSource('cli'));
   const plan = planRollback(evidence);
   if (!plan.orders.length) {
     throw new Error(plan.reason);
   }
   for (const order of plan.orders) {
-    console.log(order.id + ' — ' + order.status);
-    for (const step of order.steps) console.log('  ' + step.service + ' — ' + step.check.result);
+    console.log(order.id + ': ' + order.status);
+    for (const step of order.steps) console.log('  ' + step.service + ': ' + step.check.result);
   }
   if (process.argv.includes('--publish')) await publishEvidence(evidence);
 }

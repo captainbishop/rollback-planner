@@ -10,6 +10,7 @@
     "build": "vite build web --base ./",
     "test": "node --test test/*.test.mjs",
     "evidence": "node scripts/evidence.mjs",
+    "evidence:results": "node scripts/results.mjs",
     "preview": "npm run build && vite preview web --host 127.0.0.1 --port 4185 --strictPort"
   },
   "dependencies": {

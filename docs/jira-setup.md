@@ -63,6 +63,46 @@ Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier po
 
 With the default report, change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. To generate a report that covers just one service, append `consumer` or `provider` to the command above. The panel opens to that service.
 
+## Use results from your CI
+
+Any test that runs one version of a service against one version of another can supply evidence. Save the results in a JSON file:
+
+```json
+{
+  "environment": "production",
+  "services": [
+    { "name": "Checkout", "current": "4.2.0", "target": "4.1.3" },
+    { "name": "Payments", "current": "2.8.0", "target": "2.7.5" },
+    { "name": "Invoices", "current": "1.9.1" }
+  ],
+  "dependencies": [
+    { "consumer": "Checkout", "provider": "Payments" },
+    { "consumer": "Invoices", "provider": "Payments" }
+  ],
+  "checks": [
+    {
+      "consumer": "Checkout", "consumerVersion": "4.2.0",
+      "provider": "Payments", "providerVersion": "2.7.5",
+      "result": "fail",
+      "detail": "POST /charges returned 422",
+      "url": "https://ci.example.com/runs/381"
+    }
+  ]
+}
+```
+
+- Leave out `target` for a service that stays on its current version. The planner still checks it against the services that move.
+- List every dependency, even if you don't have results for it. A pair without a result shows as unknown, so the app won't recommend an order that relies on it.
+- For each dependency, test the combinations a rollback can reach: current with target, target with current, and both targets.
+- Use fixed versions such as release numbers, commits or digests. Labels such as `latest` are rejected.
+- `result` is `pass`, `fail` or `unknown`. `detail` and `url` are optional.
+
+Read the current versions in the same CI job, then create the report. With `--publish`, the command attaches it to the Jira issue using the [Jira settings below](#connect-pact-broker-and-jira). Without it, the command saves `rollback-evidence.json` for you to upload in the panel.
+
+```sh
+JIRA_ISSUE_KEY=OPS-42 npm run evidence:results -- results.json --publish
+```
+
 ## Connect Pact Broker and Jira
 
 Set the following GitHub Actions variables. For a local run, provide the same settings through your environment.
