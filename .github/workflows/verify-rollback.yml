@@ -53,12 +53,12 @@ jobs:
         run: |
           bundle="$RUNNER_TEMP/rollback-evidence"
           mkdir -p "$bundle/records"
-          cp "$EVIDENCE_DIR/rollback-evidence.json" "$bundle/"
+          cp "$EVIDENCE_DIR/rollback-evidence.json" "$EVIDENCE_DIR/three-service-evidence.json" "$bundle/"
           cp "$EVIDENCE_DIR"/records/*.json "$bundle/records/"
-      - name: Show the report
+      - name: Show the reports
         env:
           EVIDENCE_DIR: ${{ steps.checks.outputs.evidence_dir }}
-        run: cat "$EVIDENCE_DIR/rollback-evidence.json"
+        run: cat "$EVIDENCE_DIR/rollback-evidence.json" "$EVIDENCE_DIR/three-service-evidence.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rollback-evidence-${{ github.run_attempt }}

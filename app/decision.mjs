@@ -6,10 +6,47 @@ const evidenceTitles = {
   read: 'Could not read the report',
 };
 
-export const shortVersion = record => record.version.replace(/^sha256:/, '').slice(0, 12);
+export const shortLabel = version => /^(?:sha256:)?[a-f0-9]{40,64}$/i.test(version) ? version.replace(/^sha256:/, '').slice(0, 12) : version;
+export const shortVersion = record => shortLabel(record.version);
+
+const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+
+export function blockerText({ kind, services: [first, second], check }) {
+  return kind === 'held'
+    ? second + " isn't being rolled back, and it fails with the " + first + ' target: ' + check.detail
+    : 'The ' + first + ' and ' + second + ' targets fail together: ' + check.detail;
+}
+
+export function ruleText({ after, check }) {
+  const [older, newer] = after === check.provider.name ? [check.provider, check.consumer] : [check.consumer, check.provider];
+  return 'If ' + older.name + ' goes first, its older version runs with the current ' + newer.name + ': ' + check.detail;
+}
+
+function chainDecision(plan) {
+  const { steps } = plan.orders[0];
+  const names = steps.map(step => step.name);
+  const { passing, total } = plan.orderCount;
+  if (plan.status === 'verified') {
+    if (names.length === 1) return [names[0] + ' only', 'Compatibility checks passed', 'The target works with every service it connects to in this report.'];
+    const rest = names.slice(1);
+    const after = 'Then roll back ' + (rest.length === 1 ? rest[0] : rest.slice(0, -1).join(', ') + ', then ' + rest.at(-1)) + '. ';
+    if (passing === total) return ['Compatibility assessment', 'Any order passed', 'All ' + total + ' possible orders pass every check. The steps below show one of them.'];
+    return ['Recommended order', names[0] + ' first', after + passing + ' of ' + total + ' possible orders ' + (passing === 1 ? 'passes' : 'pass') + ' every check.'];
+  }
+  if (plan.status === 'conflict') {
+    const [blocker] = plan.blockers;
+    const reason = blocker ? blockerText(blocker) + '. Choose a different target.'
+      : 'Some services each need to go before the other. Choose different targets, or plan to switch them together.';
+    return ['Compatibility assessment', names.length === 1 ? 'Compatibility check failed' : 'Every order has a conflict', reason];
+  }
+  const missing = [...new Set(steps.flatMap(step => step.checks).filter(check => check.result === 'unknown')
+    .map(check => check.consumer.name + ' with ' + check.provider.name))];
+  return ['Compatibility assessment', 'No order verified', 'Test the missing version pairs and collect a fresh report: ' + list(missing) + '.'];
+}
 
 export function decision(plan, selected) {
   if (!plan.orders.length) return ['Evidence required', evidenceTitles[plan.problem] ?? 'Rollback order unknown', plan.reason];
+  if (plan.kind === 'chain') return chainDecision(plan);
   if (selected !== 'both') {
     const { service, versions, check } = plan.orders[0].steps[0];
     const held = versions[service === 'consumer' ? 'provider' : 'consumer'];

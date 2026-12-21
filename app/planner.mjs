@@ -2,9 +2,9 @@ import { recordArchive } from './record-archive.mjs';
 import { httpStatusMismatch } from './pact-verification.mjs';
 
 const orderOfRoles = ['provider', 'consumer'];
-const maxAge = 30 * 60 * 1000;
-const clockSkew = 60 * 1000;
-const identifierPattern = /^[a-zA-Z0-9_.:-]{1,128}$/;
+export const maxAge = 30 * 60 * 1000;
+export const clockSkew = 60 * 1000;
+export const identifierPattern = /^[a-zA-Z0-9_.:-]{1,128}$/;
 const runUrlPattern = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/;
 
 export function immutableVersion(value) {
@@ -15,7 +15,7 @@ export function unknownPlan(reason, problem) {
   return { status: 'unknown', reason, problem, recommendedOrder: null, orders: [] };
 }
 
-function expiredPlan(sourceUrl) {
+export function expiredPlan(sourceUrl) {
   return {
     ...unknownPlan('The evidence has expired. Collect a fresh report.', 'expired'),
     source: { url: sourceUrl },
@@ -85,6 +85,7 @@ function statusForSteps(steps) {
 export function selectRollbackScope(plan, scope, now = Date.now()) {
   if (!plan.orders.length) return plan;
   if (now >= plan.expiresAt) return expiredPlan(plan.source.url);
+  if (plan.kind === 'chain') return plan;
   if (scope === 'both') return plan.orders.length === 2 ? plan : unknownPlan('This report covers just one rollback target.');
   const order = plan.orders.find(candidate => candidate.steps[0]?.service === scope);
   if (!order) return unknownPlan('No rollback evidence is available for this service.');

@@ -8,5 +8,6 @@ export function reportSource(localPrefix) {
       url: 'https://github.com/' + GITHUB_REPOSITORY + '/actions/runs/' + GITHUB_RUN_ID,
     };
   }
-  return { runId: localPrefix + '-' + randomUUID(), url: null };
+  const { CI_JOB_URL, BUILD_URL } = process.env;
+  return { runId: localPrefix + '-' + randomUUID(), url: CI_JOB_URL ?? BUILD_URL ?? null };
 }
