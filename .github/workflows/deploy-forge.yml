@@ -77,6 +77,7 @@ jobs:
           if [[ $DEMO_SITE == true ]]; then
             forge site provision --non-interactive
             forge install --demo-site --environment "$TARGET" --product jira --confirm-scopes --non-interactive
+            forge install --upgrade --demo-site --environment "$TARGET" --product jira --confirm-scopes --non-interactive
             exit 0
           fi
           installed=$(forge install list --environment "$TARGET" --json)
