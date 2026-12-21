@@ -2,11 +2,14 @@ import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import resolverPackage from '@forge/resolver';
 import { loadIssuePlan, parseReportUpload } from '../app/jira-evidence.mjs';
+import { summarizePlan } from '../app/plan-summary.mjs';
 import { unknownPlan } from '../app/planner.mjs';
+import { samplePlan } from '../app/sample-plan.mjs';
 
 const Resolver = resolverPackage.default ?? resolverPackage;
 const resolver = new Resolver();
 const publisherKey = 'trusted-ci-account-id';
+const issueKeyPattern = /^[A-Z][A-Z0-9_]{0,20}-[1-9]\d*$/;
 
 function issueContext(context) {
   const id = String(context?.extension?.issue?.id ?? '');
@@ -38,34 +41,39 @@ resolver.define('setPublisher', async ({ payload }) => {
   return { accountId };
 });
 
-resolver.define('getPlan', async ({ context }) => {
-  const issue = issueContext(context);
-  if (!issue) return unknownPlan('Open Rollback Planner from a Jira issue.');
-
+async function readIssuePlan(issue, readAttachments) {
   let trustedAccountId;
   try {
     trustedAccountId = await readPublisher();
   } catch {
-    return unknownPlan('Jira could not read the Rollback Planner settings. Reload to retry.', 'read');
+    return { plan: unknownPlan('Jira could not read the Rollback Planner settings. Reload to retry.', 'read') };
   }
 
-  let issueVisible = false;
   const plan = await loadIssuePlan({
     issueKey: issue.key,
     trustedAccountId,
-    readAttachments: async () => {
-      const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}?fields=attachment`);
-      if (!response.ok) throw new Error('Issue unavailable');
-      const attachments = (await response.json()).fields?.attachment;
-      issueVisible = true;
-      return attachments;
-    },
+    readAttachments,
     readEvidence: async id => {
       const response = await api.asUser().requestJira(route`/rest/api/3/attachment/content/${id}?redirect=false`);
       if (!response.ok) throw new Error('Evidence unavailable');
       return response.json();
     },
     readUpload: () => kvs.get(`issue-report:${issue.id}:${trustedAccountId}`),
+  });
+  return { plan, trustedAccountId };
+}
+
+resolver.define('getPlan', async ({ context }) => {
+  const issue = issueContext(context);
+  if (!issue) return unknownPlan('Open Rollback Planner from a Jira issue.');
+
+  let issueVisible = false;
+  const { plan, trustedAccountId } = await readIssuePlan(issue, async () => {
+    const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}?fields=attachment`);
+    if (!response.ok) throw new Error('Issue unavailable');
+    const attachments = (await response.json()).fields?.attachment;
+    issueVisible = true;
+    return attachments;
   });
   return { ...plan, canUpload: issueVisible && context.accountId === trustedAccountId };
 });
@@ -95,3 +103,22 @@ resolver.define('uploadReport', async ({ context, payload }) => {
 });
 
 export const handler = resolver.getDefinitions();
+
+export async function getRollbackPlan(payload) {
+  const requested = payload?.issueKey ?? payload?.context?.jira?.issueKey;
+  const issueKey = typeof requested === 'string' ? requested.trim().toUpperCase() : '';
+  if (!issueKeyPattern.test(issueKey)) return summarizePlan(unknownPlan('Provide a Jira issue key, such as OPS-42.'), null);
+
+  // Jira checks the asking user's access before any stored report is read.
+  const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=attachment`);
+  if (!response.ok) {
+    return summarizePlan(unknownPlan('Jira could not open ' + issueKey + '. Check the key and your access to the issue.', 'read'), issueKey);
+  }
+  const issue = await response.json();
+  const { plan } = await readIssuePlan({ id: String(issue.id), key: issue.key }, async () => issue.fields?.attachment);
+  return summarizePlan(plan, issue.key);
+}
+
+export function getSampleRollbackPlan() {
+  return summarizePlan(samplePlan());
+}

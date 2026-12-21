@@ -49,6 +49,7 @@ The workflow runs both Open Policy Agent releases and publishes the Pact Broker 
 | Compare both rollback orders | Contract results for the intermediate and final pairings, with a recommendation when just one order passes. |
 | Check a single-service rollback | Supply one rollback target to check it against the peer's current version. |
 | Inspect a step | Full version identifiers, deployment and verification records, and the expected and actual HTTP status codes when Pact reports a status mismatch. |
+| Ask Rovo | The same order, reason and step results as the panel, from the **Rollback Planner** agent. |
 | Open the sample incident | A captured report from this repo's live check, marked as a sample. It needs no publisher or upload. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Inconclusive pairings and expired reports read **Unknown**. |
 
@@ -73,6 +74,7 @@ A passing result covers the published contract for those versions. The responder
 | Surface | Implementation |
 | --- | --- |
 | Jira app | Forge Custom UI, Jira Cloud REST API and Forge storage |
+| Rovo | Forge agent, actions and MCP modules |
 | Panel | JavaScript and CSS bundled with Vite |
 | Evidence | Node.js collector, Pact Broker deployment records and verification matrix |
 | Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker and two pinned Open Policy Agent releases |
@@ -81,6 +83,7 @@ A passing result covers the published contract for those versions. The responder
 
 - **Pact Broker** records the deployed versions and published verification results. Rollback targets use Git commit IDs or SHA-256 artifact identifiers.
 - **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the assessment on that issue.
+- **Rovo** answers from the plan on the issue, using the asking user's Jira access. The `rovo:mcp` module offers the same read-only tools to custom agents in Rovo Studio. [Ask Rovo](docs/jira-setup.md#ask-rovo)
 - **GitHub Actions** produces the demo evidence archive. Teams can also use the publishing workflow to attach reports with a configured Jira service account. [Jira and CI setup](docs/jira-setup.md#connect-pact-broker-and-jira)
 
 ## Try it in Jira
@@ -90,6 +93,8 @@ A passing result covers the published contract for those versions. The responder
 3. Select **View sample incident**.
 
 The sample is a report captured by the [live contract checks][checks]. You can compare both orders, switch to a single service and open the Pact verification behind each step.
+
+If your site has Rovo, open the **Rollback Planner** agent and ask `Show me the sample incident`.
 
 ### Check your own issue
 
