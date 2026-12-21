@@ -51,6 +51,7 @@ The workflow starts every version pair and records what happened. A second check
 | Include services that stay put | A conflict if a service you aren't rolling back fails with one of the targets. |
 | Compare two services with Pact | Contract results for both orders, or for one service against the version still running. |
 | Inspect the evidence | Links to your CI run or Pact Broker. The Pact sample includes the original verification and deployment records. |
+| Add the plan to the issue | A comment from your Jira account with the steps, results and evidence link. |
 | Ask Rovo | The same order, reason and step results as the panel, from the **Rollback Planner** agent. |
 | Open the sample incident | A captured report from this repo's live checks, marked as a sample. It needs no publisher or upload. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Missing results and expired reports never produce an order. |
@@ -81,7 +82,7 @@ A report can cover up to 12 services and roll back up to eight of them. The app 
 
 - **Your CI** can supply results from contract, integration or smoke tests. Any CI that runs Node.js works. [Use results from your CI](docs/jira-setup.md#use-results-from-your-ci)
 - **Pact Broker** records the deployed versions and published verification results. Rollback targets use Git commit IDs or SHA-256 artifact identifiers.
-- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the plan on that issue.
+- **Jira and Forge** bind the report to an issue, apply publisher and viewer permissions, and show the plan on that issue. The app writes to Jira only when someone selects **Add to issue**.
 - **Rovo** answers from the plan on the issue, using the asking user's Jira access. The `rovo:mcp` module offers the same read-only tools to custom agents in Rovo Studio. [Ask Rovo](docs/jira-setup.md#ask-rovo)
 - **GitHub Actions** produces the demo evidence archive. Teams can also use the publishing workflow to attach reports with a configured Jira service account. [Jira and CI setup](docs/jira-setup.md#connect-pact-broker-and-jira)
 
@@ -91,7 +92,7 @@ A report can cover up to 12 services and roll back up to eight of them. The app 
 2. Open any Jira issue and add **Rollback Planner** from the issue's apps menu.
 3. Select **View sample incident**.
 
-The sample is a report captured by the [live checks][checks]. Use the menu beside it to switch between the three-service plan and the two-service Pact comparison.
+The sample is a report captured by the [live checks][checks]. Use the menu beside it to switch between the three-service plan and the two-service Pact comparison. **Add to issue** posts the plan as a comment, marked as a sample.
 
 If your site has Rovo, open the **Rollback Planner** agent and ask `Show me the sample incident`.
 

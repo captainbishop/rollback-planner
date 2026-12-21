@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fixedVersion, planChain } from '../app/chain-planner.mjs';
 import { decision } from '../app/decision.mjs';
+import { planComment } from '../app/issue-comment.mjs';
 import { parseReportUpload } from '../app/jira-evidence.mjs';
 import { servicesReport } from '../app/sample-services-report.mjs';
 import { reportFromResults } from '../integration/ci-results.mjs';
@@ -93,4 +94,13 @@ test('three running services have one order that passes', () => {
   assert.deepEqual(plan.orderCount, { passing: 1, total: 6 });
   assert.equal(planChain(servicesReport, plan.expiresAt).problem, 'expired');
   assert.match(parseReportUpload(JSON.stringify(servicesReport), 'OPS-42', Date.parse(servicesReport.capturedAt)).error, /different issue/);
+});
+
+test('the issue comment states the order and marks samples', () => {
+  const plan = planChain(servicesReport, Date.parse(servicesReport.capturedAt));
+  const comment = JSON.stringify(planComment(plan, 'OPS-42'));
+  assert.match(comment, /Recommended order: Deploy Gate first/);
+  assert.match(comment, /expected 403 but was 202/);
+  assert.doesNotMatch(comment, /Sample incident/);
+  assert.match(JSON.stringify(planComment({ ...plan, sample: true })), /Sample incident/);
 });

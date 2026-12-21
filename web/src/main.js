@@ -1,4 +1,4 @@
-import { setPlan } from './assessment.js';
+import { setPlan, shownPlan } from './assessment.js';
 import { unknownPlan } from '../../app/planner.mjs';
 import { samplePlan } from '../../app/sample-plan.mjs';
 import './style.css';
@@ -11,9 +11,11 @@ const uploadStatus = document.querySelector('#upload-status');
 const viewSample = document.querySelector('#view-sample');
 const closeSample = document.querySelector('#close-sample');
 const sampleChoice = document.querySelector('#sample-choice');
+const addToIssue = document.querySelector('#add-to-issue');
 const inForge = window.parent !== window;
 let issuePlan;
 let connected = false;
+let sampleShown = false;
 
 function showIssue(plan) {
   issuePlan = plan;
@@ -24,11 +26,13 @@ function showIssue(plan) {
 }
 
 function showSample() {
+  sampleShown = true;
   uploadStatus.hidden = refresh.hidden = upload.hidden = true;
   setPlan(samplePlan(sampleChoice.value));
 }
 
 function leaveSample() {
+  sampleShown = false;
   uploadStatus.hidden = true;
   refresh.hidden = !connected;
   showIssue(issuePlan);
@@ -49,6 +53,22 @@ async function load(invoke) {
   } finally {
     refresh.disabled = upload.disabled = viewSample.disabled = false;
     refresh.querySelector('span').textContent = 'Reload report';
+  }
+}
+
+async function addPlan(invoke) {
+  const plan = shownPlan();
+  if (!plan) return;
+  addToIssue.disabled = true;
+  uploadStatus.hidden = false;
+  uploadStatus.textContent = 'Adding the plan…';
+  try {
+    const { error } = await invoke('addToIssue', { ...plan, sample: sampleShown ? sampleChoice.value : undefined });
+    uploadStatus.textContent = error ?? 'Added as a comment. Refresh the issue to see it.';
+  } catch {
+    uploadStatus.textContent = 'Jira could not add the comment. Try again.';
+  } finally {
+    addToIssue.disabled = false;
   }
 }
 
@@ -93,6 +113,7 @@ async function start() {
     refresh.addEventListener('click', () => load(invoke));
     upload.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => uploadReport(invoke));
+    addToIssue.addEventListener('click', () => addPlan(invoke));
     await load(invoke);
   } catch {
     renderUnavailable('Jira could not open Rollback Planner. Reload to retry.');

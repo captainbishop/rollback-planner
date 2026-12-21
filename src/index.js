@@ -1,9 +1,10 @@
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import resolverPackage from '@forge/resolver';
+import { planComment } from '../app/issue-comment.mjs';
 import { loadIssuePlan, parseReportUpload } from '../app/jira-evidence.mjs';
 import { summarizePlan } from '../app/plan-summary.mjs';
-import { unknownPlan } from '../app/planner.mjs';
+import { selectRollbackScope, unknownPlan } from '../app/planner.mjs';
 import { samplePlan } from '../app/sample-plan.mjs';
 
 const Resolver = resolverPackage.default ?? resolverPackage;
@@ -63,19 +64,48 @@ async function readIssuePlan(issue, readAttachments) {
   return { plan, trustedAccountId };
 }
 
+async function readAttachments(issue) {
+  const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}?fields=attachment`);
+  if (!response.ok) throw new Error('Issue unavailable');
+  return (await response.json()).fields?.attachment;
+}
+
 resolver.define('getPlan', async ({ context }) => {
   const issue = issueContext(context);
   if (!issue) return unknownPlan('Open Rollback Planner from a Jira issue.');
 
   let issueVisible = false;
   const { plan, trustedAccountId } = await readIssuePlan(issue, async () => {
-    const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}?fields=attachment`);
-    if (!response.ok) throw new Error('Issue unavailable');
-    const attachments = (await response.json()).fields?.attachment;
+    const attachments = await readAttachments(issue);
     issueVisible = true;
     return attachments;
   });
   return { ...plan, canUpload: issueVisible && context.accountId === trustedAccountId };
+});
+
+resolver.define('addToIssue', async ({ context, payload }) => {
+  const issue = issueContext(context);
+  if (!issue) return { error: 'Open Rollback Planner from a Jira issue.' };
+
+  let plan;
+  if (payload?.sample) {
+    plan = samplePlan(payload.sample);
+  } else {
+    ({ plan } = await readIssuePlan(issue, () => readAttachments(issue)));
+    if (plan.orders.length && (plan.source.runId !== payload?.runId || plan.capturedAt !== payload?.capturedAt)) {
+      return { error: 'A newer report is available. Reload it before adding the plan.' };
+    }
+  }
+  if (plan.kind !== 'chain' && ['consumer', 'provider'].includes(payload?.scope)) plan = selectRollbackScope(plan, payload.scope);
+  if (!plan.orders.length) return { error: plan.reason };
+
+  const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issue.id}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: planComment(plan, issue.key) }),
+  });
+  if (!response.ok) return { error: 'Jira could not add the comment. Check that you can comment on this issue.' };
+  return {};
 });
 
 resolver.define('uploadReport', async ({ context, payload }) => {

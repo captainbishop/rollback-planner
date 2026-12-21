@@ -216,6 +216,7 @@ function draw() {
   for (const id of ['comparison', 'observed', 'controls']) field(id).hidden = !hasEvidence;
   if (chain && plan.sample) field('controls').hidden = true;
   field('sample-offer').hidden = hasEvidence;
+  field('add-to-issue').hidden = !embedded || !hasEvidence;
   field('sample-banner').hidden = !plan.sample;
   field('environment').textContent = plan.environment ?? 'Deployment evidence';
   const notice = field('notice');
@@ -258,6 +259,12 @@ function draw() {
     if (plan.source?.url) source.append(sourceLink('Open previous CI run ↗', plan.source.url));
     source.append(sourceLink('How to get a fresh report ↗', setupGuide + '#get-a-fresh-report'));
   }
+}
+
+export function shownPlan() {
+  if (!snapshot?.orders.length || snapshot.expiresAt <= Date.now()) return null;
+  const { runId } = snapshot.source;
+  return { runId, capturedAt: snapshot.capturedAt, scope: snapshot.kind === 'chain' ? undefined : scope.value };
 }
 
 export function setPlan(plan) {

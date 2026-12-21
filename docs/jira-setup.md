@@ -128,6 +128,10 @@ For automated publishing, the Jira attachment author identifies the trusted sour
 
 When Pact records an HTTP status mismatch, the collector can include the expected and actual status codes in the Jira report. The full team verification stays in Pact Broker and opens from **View step evidence**.
 
+## Add the plan to the issue
+
+Select **Add to issue** to post the plan as a comment from your own Jira account. It includes the order, each step's result, the evidence link and the time the evidence expires. The app reads the report again before posting and stops if a newer one has arrived.
+
 ## Ask Rovo
 
 On a site with Rovo, open the **Rollback Planner** agent in Rovo Chat. Ask `Which service should I roll back first on OPS-42?` with your own issue key. The agent reads the same report as the panel and returns the order, the reason and the result of each step. If the evidence is missing or expired, it says that no order is verified.
