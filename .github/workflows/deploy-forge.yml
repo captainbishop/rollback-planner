@@ -11,6 +11,10 @@ on:
           - production
           - staging
           - development
+      demo_site:
+        description: Install on a Forge demo site, which includes Rovo, instead of the saved site
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +48,7 @@ jobs:
     timeout-minutes: 20
     env:
       TARGET: ${{ inputs.environment }}
+      DEMO_SITE: ${{ inputs.demo_site }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -69,6 +74,11 @@ jobs:
           forge settings set usage-analytics false
           forge lint --environment "$TARGET"
           forge deploy --environment "$TARGET" --non-interactive
+          if [[ $DEMO_SITE == true ]]; then
+            forge site provision --non-interactive
+            forge install --demo-site --environment "$TARGET" --product jira --confirm-scopes --non-interactive
+            exit 0
+          fi
           installed=$(forge install list --environment "$TARGET" --json)
           if grep -qiF "$site" <<< "$installed"; then
             forge install --upgrade --environment "$TARGET" --product jira --site "$site" --confirm-scopes --non-interactive
