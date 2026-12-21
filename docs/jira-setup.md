@@ -26,7 +26,7 @@ To use the published app, follow [Try it in Jira](../README.md#try-it-in-jira) a
 
 ### Deploy from GitHub Actions
 
-Maintainers can deploy with the **Deploy to Forge** workflow. In the repository's Actions settings, add the secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`, and the variable `FORGE_SITE` with your site's address, such as `YOUR_SITE.atlassian.net`. The workflow verifies both rollback paths against a live Pact Broker, then tests, builds and deploys the app and updates the installation on that site. A failed check stops the deployment.
+Maintainers can deploy with the **Deploy to Forge** workflow. In the repository's Actions settings, add the secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`, and the variable `FORGE_SITE` with your site's address, such as `YOUR_SITE.atlassian.net`. The workflow verifies both rollback paths against a live Pact Broker, then tests, builds and deploys the app and updates the installation on that site. A failed check stops the deployment. If you change the app's permissions, select **new_permissions** to approve the new major version.
 
 To test the Rovo agent, select **demo_site** when you run the workflow. It installs the app on your Forge [demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/), which includes Rovo, and creates that site if you don't have one.
 
