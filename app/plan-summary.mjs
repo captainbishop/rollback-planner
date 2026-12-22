@@ -1,4 +1,4 @@
-import { blockerText, decision, ruleText, shortLabel, shortVersion } from './decision.mjs';
+import { blockerText, databaseNote, decision, ruleText, shortLabel, shortVersion } from './decision.mjs';
 
 const limits = 'A pass covers the recorded checks for these exact versions. The responder decides and carries out the rollback.';
 const service = record => record.name + ' ' + shortVersion(record);
@@ -36,7 +36,7 @@ export function summarizePlan(plan, issueKey) {
     status: plan.status,
     label,
     answer,
-    reason,
+    reason: [reason, databaseNote(plan)].filter(Boolean).join(' '),
   };
   if (!plan.orders.length) return summary;
   if (plan.kind === 'chain') {

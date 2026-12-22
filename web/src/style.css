@@ -63,6 +63,7 @@ button:disabled { opacity: .62; cursor: wait; }
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
   margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--unknown-soft); color: var(--unknown); font-size: 13px;
 }
+#database-note { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: var(--unknown-soft); color: var(--unknown); font-size: 14px; }
 .sample-banner p { flex: 1 1 260px; }
 .sample-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sample-actions select { max-width: 100%; }

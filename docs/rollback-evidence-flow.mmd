@@ -1,11 +1,11 @@
 flowchart TB
-    results["Test results<br/>Pact Broker, or any CI checks"]
+    results["Test results<br/>Pact Broker, or any CI checks<br/>Service and schema versions"]
     collector["Evidence collector<br/>Records each version pair for one issue"]
     report["Issue-bound report<br/>Capture time and source links"]
     attachment["Jira attachment<br/>Team CI publishes to the issue"]
     storage["Forge storage<br/>Trusted publisher uploads through the panel"]
     resolver["Forge resolver<br/>Checks viewer access and selects the latest trusted report"]
-    planner["Rollback planner<br/>Enforces the 30-minute window and searches every order"]
+    planner["Rollback planner<br/>Enforces the 30-minute window and searches every order<br/>Warns if the report leaves databases out"]
     panel["Jira issue panel<br/>Recommended order and reasons, with the plan as a comment"]
     rovo["Rovo agent and MCP tools<br/>The same plan in chat"]
 

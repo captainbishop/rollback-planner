@@ -50,6 +50,7 @@ The workflow starts every version pair and records what happened. A second check
 | Action | What Jira shows |
 | --- | --- |
 | Plan a rollback for several services | An order that passes every step, how many of the possible orders pass, and the failed check behind each conflict. |
+| Include a changed database | No order if an older version fails with the current schema. A plan carries a warning if the report doesn't say whether a database changed. |
 | Include services that stay put | A conflict if a service you aren't rolling back fails with one of the targets. |
 | Compare two services with Pact | Contract results for both orders, or for one service against the version still running. |
 | Inspect the evidence | Links to your CI run or Pact Broker. The Pact sample includes the original verification and deployment records. |
@@ -58,17 +59,17 @@ The workflow starts every version pair and records what happened. A second check
 | Open the sample incident | A captured report from this repo's live checks, marked as a sample. It needs no publisher or upload. |
 | Review freshness | The capture time and the end of the 30-minute decision window. Missing results and expired reports never produce an order. |
 
-A report can cover up to 12 services and roll back up to eight of them. The app checks services in pairs, so it won't catch a failure that needs three particular versions running together. The responder decides and carries out the rollback.
+A report can cover up to 12 services and databases, and roll back up to eight of them. The app checks services in pairs, so it won't catch a failure that needs three particular versions running together. The responder decides and carries out the rollback.
 
 ## Architecture
 
-[![Test results go into a report for one Jira issue, reach Forge through a Jira attachment or a panel upload, and become a rollback plan on the issue and in Rovo.](docs/rollback-evidence-flow.png?v=35253e701fb2)](docs/rollback-evidence-flow.svg?v=35253e701fb2)
+[![Test results go into a report for one Jira issue, reach Forge through a Jira attachment or a panel upload, and become a rollback plan on the issue and in Rovo.](docs/rollback-evidence-flow.png?v=d7225298c470)](docs/rollback-evidence-flow.svg?v=d7225298c470)
 
-[Full-size diagram](docs/rollback-evidence-flow.svg?v=35253e701fb2) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
+[Full-size diagram](docs/rollback-evidence-flow.svg?v=d7225298c470) · [Mermaid flow](docs/rollback-evidence-flow.mmd)
 
-- **Collect.** Your CI lists the services, their versions, which ones depend on each other, and the result for each version pair. The command checks the file and creates the report. [CI results](integration/ci-results.mjs) For two services with Pact, the collector reads the deployments and contract results from your broker. It reads the deployments again at the end and stops if either changed. [Pact Broker client](integration/pact-broker.mjs)
+- **Collect.** Your CI lists the services, their versions, which ones depend on each other, any database whose schema changed, and the result for each version pair. The command checks the file and creates the report. [CI results](integration/ci-results.mjs) For two services with Pact, the collector reads the deployments and contract results from your broker. It reads the deployments again at the end and stops if either changed. [Pact Broker client](integration/pact-broker.mjs)
 - **Publish.** Team CI can attach the issue-bound report to Jira. The configured publisher can also upload it in the panel, which checks the account's Jira issue and attachment permissions before saving the report in Forge. [Jira and CI setup](docs/jira-setup.md)
-- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then searches the rollback orders using the recorded pairs. [Report selection](app/jira-evidence.mjs) · [Service chains](app/chain-planner.mjs) · [Pact pairs](app/planner.mjs)
+- **Assess.** Forge reads Jira data with the viewer's permissions and selects the latest report from the configured publisher. The app checks the issue key and 30-minute evidence window, then searches the rollback orders using the recorded pairs. It warns when the report leaves databases out. [Report selection](app/jira-evidence.mjs) · [Service chains](app/chain-planner.mjs) · [Pact pairs](app/planner.mjs)
 
 ## Technology stack
 

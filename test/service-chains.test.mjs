@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fixedVersion, planChain } from '../app/chain-planner.mjs';
-import { decision } from '../app/decision.mjs';
+import { databaseNote, decision } from '../app/decision.mjs';
 import { planComment } from '../app/issue-comment.mjs';
 import { parseReportUpload } from '../app/jira-evidence.mjs';
 import { servicesReport } from '../app/sample-services-report.mjs';
@@ -104,4 +104,35 @@ test('the issue comment states the order and marks samples', () => {
   assert.match(comment, /expected 403 but was 202/);
   assert.doesNotMatch(comment, /Sample incident/);
   assert.match(JSON.stringify(planComment({ ...plan, sample: true })), /Sample incident/);
+});
+
+test('an old version that cannot use the current schema gets no order', () => {
+  const report = (databases, checks) => planChain(reportFromResults({
+    environment: 'production', services: [service('Billing')], databases,
+    checks: checks.map(([version, result]) => ({ consumer: 'Billing', consumerVersion: 'Billing-' + version, provider: 'Orders database', providerVersion: 'schema-42', result, detail: 'full_name is missing' })),
+  }, 'OPS-42', { runId: 'run-1', url: null }, new Date(now)), now);
+  const database = { name: 'Orders database', schema: 'schema-42', usedBy: ['Billing'] };
+
+  const blocked = report([database], [[1, 'fail']]);
+  assert.equal(blocked.recommendedOrder, null);
+  assert.match(decision(blocked)[2], /older Billing doesn't work with the current Orders database schema: full_name is missing/);
+  assert.match(decision(report([database], []))[2], /missing version pairs.*Billing with Orders database/);
+  const compatible = report([database], [[1, 'pass']]);
+  assert.equal(compatible.recommendedOrder, 'chain');
+  assert.equal(databaseNote(compatible), null);
+
+  assert.throws(() => report([{ ...database, schema: 'latest' }], []), /schema version for Orders database/);
+  assert.throws(() => report([{ ...database, usedBy: [] }], []), /services that use Orders database/);
+  assert.throws(() => report([{ ...database, usedBy: ['Payments'] }], []), /two listed services/);
+  assert.throws(() => report({}, []), /empty list if none did/);
+});
+
+test('a plan warns when the report leaves out databases', () => {
+  const at = Date.parse(servicesReport.capturedAt);
+  const plan = planChain(servicesReport, at);
+  assert.equal(plan.status, 'verified');
+  assert.match(databaseNote(plan), /check that the older versions work with its current schema/);
+  assert.match(JSON.stringify(planComment(plan, 'OPS-42')), /doesn't say whether a database changed/);
+  assert.equal(databaseNote({ ...plan, sample: true }), null);
+  assert.equal(databaseNote(planChain({ ...servicesReport, databases: [] }, at)), null);
 });

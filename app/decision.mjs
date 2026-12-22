@@ -11,7 +11,13 @@ export const shortVersion = record => shortLabel(record.version);
 
 const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
 
-export function blockerText({ kind, services: [first, second], check }) {
+export function databaseNote(plan) {
+  if (plan.sample || plan.databasesReported || plan.status !== 'verified') return null;
+  return "This report doesn't say whether a database changed. If one did, check that the older versions work with its current schema before you roll back.";
+}
+
+export function blockerText({ kind, services: [first, second], database, check }) {
+  if (database) return 'The older ' + first + " doesn't work with the current " + second + ' schema: ' + check.detail;
   return kind === 'held'
     ? second + " isn't being rolled back, and it fails with the " + first + ' target: ' + check.detail
     : 'The ' + first + ' and ' + second + ' targets fail together: ' + check.detail;

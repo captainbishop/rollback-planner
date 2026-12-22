@@ -135,6 +135,7 @@ const results = {
   environment: 'release-pipeline',
   services: [gate, review, policy].map(name => ({ name, current: releases[name].current.version, target: releases[name].target.version })),
   dependencies: [{ consumer: gate, provider: review }, { consumer: review, provider: policy }],
+  databases: [],
   checks,
 };
 const report = reportFromResults(results, issueKey, run);

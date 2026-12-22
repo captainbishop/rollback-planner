@@ -13,7 +13,8 @@ test('Rovo gives the same answer as the panel', () => {
   const summary = summarizePlan(plan, 'OPS-42');
   const [, answer, reason] = decision(plan, 'both');
   assert.equal(summary.answer, answer);
-  assert.equal(summary.reason, reason);
+  assert.ok(summary.reason.startsWith(reason));
+  assert.match(summary.reason, /doesn't say whether a database changed/);
   assert.equal(summary.answer, 'Release Review first');
   assert.match(summary.reason, /expected 200 but was 400/);
   assert.equal(summary.orders[0].recommended, true);

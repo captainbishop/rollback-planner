@@ -88,6 +88,9 @@ Any test that runs one version of a service against one version of another can s
     { "consumer": "Checkout", "provider": "Payments" },
     { "consumer": "Invoices", "provider": "Payments" }
   ],
+  "databases": [
+    { "name": "Orders database", "schema": "0042_add_status", "usedBy": ["Checkout"] }
+  ],
   "checks": [
     {
       "consumer": "Checkout", "consumerVersion": "4.2.0",
@@ -95,6 +98,11 @@ Any test that runs one version of a service against one version of another can s
       "result": "fail",
       "detail": "POST /charges returned 422",
       "url": "https://ci.example.com/runs/381"
+    },
+    {
+      "consumer": "Checkout", "consumerVersion": "4.1.3",
+      "provider": "Orders database", "providerVersion": "0042_add_status",
+      "result": "pass"
     }
   ]
 }
@@ -104,7 +112,20 @@ Any test that runs one version of a service against one version of another can s
 - List every dependency, even if you don't have results for it. A pair without a result shows as unknown, so the app won't recommend an order that relies on it.
 - For each dependency, test the combinations a rollback can reach: current with target, target with current, and both targets.
 - Use fixed versions such as release numbers, commits or digests. Labels such as `latest` are rejected.
+- List each database whose schema changed in the release. See [Databases](#databases).
 - `result` is `pass`, `fail` or `unknown`. `detail` and `url` are optional.
+
+### Databases
+
+Rolling back a service usually leaves its database on the new schema. If the older version can't use that schema, no rollback order will help.
+
+- Give each changed database a name, its current schema version, such as the latest migration ID, and the services that use it.
+- For each of those services, run the target version's tests against the current schema. Add the result to `checks`, with the database as the provider.
+- If no database changed, use `"databases": []`.
+- If you leave `databases` out, the plan still shows an order. It carries a warning in the panel, the Jira comment and Rovo, because the app can't tell whether a database changed. Reports from Pact Broker always carry it.
+- If the schema is going back too, list the database under `services` with its current and target versions, and test it like any other service. The app can't tell whether undoing a migration would lose data.
+
+### Create the report
 
 Read the current versions in the same CI job, then create the report. With `--publish`, the command attaches it to the Jira issue using the [Jira settings below](#connect-pact-broker-and-jira). Without it, the command saves `rollback-evidence.json` for you to upload in the panel.
 

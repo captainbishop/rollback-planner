@@ -1,5 +1,5 @@
 import { selectRollbackScope } from '../../app/planner.mjs';
-import { blockerText, decision, ruleText, shortLabel, shortVersion } from '../../app/decision.mjs';
+import { blockerText, databaseNote, decision, ruleText, shortLabel, shortVersion } from '../../app/decision.mjs';
 import { archiveRecordPath } from '../../app/record-archive.mjs';
 
 const field = id => document.getElementById(id);
@@ -236,6 +236,9 @@ function draw() {
     metric.append(element('strong', '', passed + '/' + path.steps.length), element('span', '', caption));
     notice.append(metric);
   }
+  const caution = databaseNote(plan);
+  field('database-note').hidden = !caution;
+  field('database-note').textContent = caution ?? '';
   const ordered = [...plan.orders].sort((a, b) => Number(b.id === plan.recommendedOrder) - Number(a.id === plan.recommendedOrder));
   if (plan.kind === 'chain') {
     field('comparison-title').textContent = plan.status === 'verified' ? 'Rollback plan' : 'Closest order';

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 612" role="img" aria-labelledby="diagram-title diagram-description">
   <title id="diagram-title">Rollback Planner evidence flow</title>
-  <desc id="diagram-description">The collector records test results for each pair of versions, from Pact Broker or any CI checks, in a report for one Jira issue. Team CI can attach the report to the issue, or the trusted publisher can upload it into Forge storage. The resolver checks issue access and selects the newest trusted report. The planner checks the issue key and report freshness, then searches every rollback order. The Jira panel and the Rovo agent show the recommended order and can add the plan to the issue as a comment.</desc>
+  <desc id="diagram-description">The collector records test results for each pair of versions, from Pact Broker or any CI checks, in a report for one Jira issue. CI results can include the schema version of a database that changed. Team CI can attach the report to the issue, or the trusted publisher can upload it into Forge storage. The resolver checks issue access and selects the newest trusted report. The planner checks the issue key and report freshness, then searches every rollback order. It gives no order if an older version fails with the current schema, and adds a warning if the report leaves databases out. The Jira panel and the Rovo agent show the recommended order and can add the plan to the issue as a comment.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#4d5a9e"/>
@@ -46,7 +46,7 @@
       <rect class="card" width="328" height="100" rx="9"/>
       <text class="heading" x="18" y="30">Test results</text>
       <text class="detail" x="18" y="56">Pact Broker, or any CI checks</text>
-      <text class="detail" x="18" y="78">Current and target versions</text>
+      <text class="detail" x="18" y="78">Service and schema versions</text>
     </g>
     <g transform="translate(396 66)">
       <rect class="card" width="328" height="100" rx="9"/>

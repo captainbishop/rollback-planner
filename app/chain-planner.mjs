@@ -24,13 +24,13 @@ function readServices(rows) {
   if (!Array.isArray(rows) || rows.length < 2 || rows.length > maxServices) return 'List between 2 and ' + maxServices + ' services.';
   const services = [];
   for (const row of rows) {
-    const { name, current, target } = row ?? {};
+    const { name, current, target, database = false } = row ?? {};
     if (!text(name, 100) || services.some(service => service.name === name)) return 'Give every service a unique name.';
     if (!fixedVersion(current) || (target !== undefined && !fixedVersion(target))) {
       return 'Use a fixed version for ' + name + ', such as a release number, commit or digest.';
     }
     if (current === target) return name + ' has the same current and target version.';
-    services.push({ name, current, target: target ?? null });
+    services.push({ name, current, target: target ?? null, database });
   }
   const moving = services.filter(service => service.target).length;
   if (!moving || moving > maxRollbacks) return 'Give between 1 and ' + maxRollbacks + ' services a rollback target.';
@@ -50,6 +50,20 @@ function readDependencies(rows, services) {
     seen.add(key);
   }
   return dependencies;
+}
+
+// A database keeps its current schema during a rollback, so the planner treats it as a service that stays put.
+function readDatabases(rows) {
+  if (rows === undefined) return [];
+  if (!Array.isArray(rows)) return 'List the databases that changed, or an empty list if none did.';
+  for (const row of rows) {
+    const { name, schema, usedBy, target } = row ?? {};
+    if (!text(name, 100)) return 'Give every database a unique name.';
+    if (!fixedVersion(schema)) return 'Give the current schema version for ' + name + ', such as a migration ID.';
+    if (!Array.isArray(usedBy) || !usedBy.length) return 'List the services that use ' + name + '.';
+    if (target !== undefined) return 'List ' + name + ' under services if its schema is going back too.';
+  }
+  return rows;
 }
 
 function checkReader(rows) {
@@ -118,7 +132,7 @@ function explain(services, dependencies, check) {
       const moving = left.target ? consumer : provider;
       const held = left.target ? provider : consumer;
       const result = pair(left.target ?? left.current, right.target ?? right.current);
-      if (result.result === 'fail') blockers.push({ kind: 'held', services: [moving, held], check: result });
+      if (result.result === 'fail') blockers.push({ kind: 'held', services: [moving, held], database: byName.get(held).database, check: result });
     }
   }
   return { rules, blockers };
@@ -135,9 +149,19 @@ export function planChain(evidence, now = Date.now()) {
   const sourceUrl = httpsLink(source.url) ? source.url : null;
   if (now - captured >= maxAge) return expiredPlan(sourceUrl);
 
-  const services = readServices(evidence.services);
+  const databases = readDatabases(evidence.databases);
+  if (typeof databases === 'string') return unknownPlan(databases);
+  if (!Array.isArray(evidence.services)) return unknownPlan('List the services in this rollback.');
+  const services = readServices([
+    ...evidence.services.map(row => ({ name: row?.name, current: row?.current, target: row?.target })),
+    ...databases.map(({ name, schema }) => ({ name, current: schema, database: true })),
+  ]);
   if (typeof services === 'string') return unknownPlan(services);
-  const dependencies = readDependencies(evidence.dependencies, services);
+  if (evidence.dependencies !== undefined && !Array.isArray(evidence.dependencies)) return unknownPlan('List which services depend on each other.');
+  const dependencies = readDependencies([
+    ...(evidence.dependencies ?? []),
+    ...databases.flatMap(({ name, usedBy }) => usedBy.map(consumer => ({ consumer, provider: name }))),
+  ], services);
   if (typeof dependencies === 'string') return unknownPlan(dependencies);
   if (!Array.isArray(evidence.checks) || evidence.checks.length > maxChecks) return unknownPlan('The report has an invalid list of checks.');
 
@@ -175,6 +199,7 @@ export function planChain(evidence, now = Date.now()) {
     orderCount: { passing, total: moving.reduce((total, _, index) => total * (index + 1), 1) },
     ...explain(services, dependencies, check),
     services,
+    databasesReported: evidence.databases !== undefined,
     environment: environment.name,
     capturedAt,
     expiresAt: captured + maxAge,

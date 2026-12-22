@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { planChain } from '../app/chain-planner.mjs';
-import { decision } from '../app/decision.mjs';
+import { databaseNote, decision } from '../app/decision.mjs';
 import { reportFilename } from '../app/jira-evidence.mjs';
 import { reportFromResults } from '../integration/ci-results.mjs';
 import { publishEvidence, requireIssueKey } from '../integration/jira-attachment.mjs';
@@ -13,7 +13,7 @@ try {
   const report = reportFromResults(JSON.parse(await readFile(file, 'utf8')), issueKey, reportSource('ci'));
   const plan = planChain(report);
   const [label, title, reason] = decision(plan);
-  console.log(label + ': ' + title + '\n' + reason);
+  console.log([label + ': ' + title, reason, databaseNote(plan)].filter(Boolean).join('\n'));
   for (const step of plan.orders[0].steps) console.log('  ' + step.name + ': ' + step.result);
   if (process.argv.includes('--publish')) await publishEvidence(report);
   else {
