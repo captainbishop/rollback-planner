@@ -43,7 +43,7 @@ The publisher setting applies to the current Jira site. If you also installed a 
 
 ### Run it on GitHub
 
-Open **Actions → Verify rollback checks** to inspect a recent successful run. The run summary shows the result of each check, and the evidence archive contains two reports:
+Open **Actions → Verify rollback checks** to inspect a recent successful run. The run summary shows the Pact results and the recommended order for the three services. The evidence archive contains two reports:
 
 | File | What it covers |
 | --- | --- |
