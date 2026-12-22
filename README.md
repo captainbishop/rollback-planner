@@ -23,6 +23,7 @@ Rollback Planner looks for an order that passes at every step and shows it on th
 <p align="center">
   <a href="#try-it-in-jira">Try it in Jira</a> ·
   <a href="#see-a-rollback-check">Live demo</a> ·
+  <a href="#when-the-database-changed">Databases</a> ·
   <a href="#what-you-can-do-today">Capabilities</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#what-each-integration-does">Integrations</a> ·
@@ -44,6 +45,18 @@ The live check runs three services. Deploy Gate asks Release Review whether some
 The workflow starts every version pair and records what happened. A second check runs Release Review and Open Policy Agent through a live Pact Broker. Open a recent successful run to read both reports. [Live checks][checks]
 
 ![Rollback Planner recommending Deploy Gate first, with the two conflicts that block the other orders](docs/rollback-orders.png)
+
+## When the database changed
+
+Rolling back a service usually leaves its database on the new schema. If the older version can't use that schema, changing the order won't help.
+
+The live checks include this case. A migration renames a customer's `name` column to `full_name`. Receipts can roll back, but the older Billing still reads `name`, so the app doesn't recommend an order.
+
+![Rollback Planner giving no order because the older Billing fails with the current Customer database schema: no such column: name](docs/database-conflict.png)
+
+When the migration adds `full_name` and keeps `name`, both older versions work and the rollback passes. [Database check](validation/verify-database.mjs)
+
+Your CI report lists the databases that changed, or says that none did. If it does neither, the plan warns the responder to check the schema before rolling back. [Add a database to your report](docs/jira-setup.md#databases)
 
 ## What you can do today
 
@@ -79,7 +92,7 @@ A report can cover up to 12 services and databases, and roll back up to eight of
 | Rovo | Forge agent, skill, actions and MCP modules |
 | Panel | JavaScript and CSS bundled with Vite |
 | Evidence | Node.js commands for CI results and Pact Broker records |
-| Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker and two pinned Open Policy Agent releases |
+| Live verification | GitHub Actions, Pact verifier, Ruby Pact Broker, SQLite and two pinned Open Policy Agent releases |
 
 ## What each integration does
 
@@ -103,7 +116,7 @@ If your site has Rovo, open the **Rollback Planner** agent and ask `Show me the 
 
 1. [Choose a report publisher](docs/jira-setup.md#choose-a-report-publisher). On a test site, you can use your own Jira account.
 2. Copy the key of a Jira test issue. [Run the verification workflow](docs/jira-setup.md#run-it-on-github) for that key in a fork, or generate the reports locally.
-3. Open **Rollback Planner** on the matching issue as the publisher. Choose **Upload report** and select a report from the unzipped evidence within 30 minutes of capture. `three-service-evidence.json` has the three-service plan, and `rollback-evidence.json` has the Pact comparison.
+3. Open **Rollback Planner** on the matching issue as the publisher. Choose **Upload report** and select a report from the unzipped evidence within 30 minutes of capture. `three-service-evidence.json` has the three-service plan, `rollback-evidence.json` has the Pact comparison, and `database-evidence.json` has the schema conflict.
 
 ## Run locally
 
@@ -117,7 +130,7 @@ npm test
 npm run build
 ```
 
-Generate a fresh report with the bundled verifier on Linux or Ubuntu on WSL. It starts the broker and the three services, then writes both reports and the source records to its output directory. Use your Jira test issue key in the command. [Verification prerequisites](docs/jira-setup.md#run-it-locally)
+Generate a fresh report with the bundled verifier on Linux or Ubuntu on WSL. It starts the broker and the three services, checks a database migration, then writes the reports and source records to its output directory. Use your Jira test issue key in the command. [Verification prerequisites](docs/jira-setup.md#run-it-locally)
 
 ```sh
 bash validation/run.sh YOUR-123
@@ -136,7 +149,7 @@ To deploy an independent copy or connect your team's CI or broker, follow the [J
 | [web/](web/) | Jira panel, responsive styles and publisher settings |
 | [scripts/](scripts/) | Commands that create and publish reports |
 | [test/](test/) | Order search, expiry, issue binding and input checks |
-| [validation/](validation/) | Live checks for three services, with a Pact Broker |
+| [validation/](validation/) | Live checks for three services and a database migration, with a Pact Broker |
 | [.github/workflows/](.github/workflows/) | Build, live verification and evidence publishing |
 | [docs/](docs/) | Setup, architecture and screenshots |
 

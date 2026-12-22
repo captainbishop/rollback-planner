@@ -43,16 +43,17 @@ The publisher setting applies to the current Jira site. If you also installed a 
 
 ### Run it on GitHub
 
-Open **Actions → Verify rollback checks** to inspect a recent successful run. The run summary shows the Pact results and the recommended order for the three services. The evidence archive contains two reports:
+Open **Actions → Verify rollback checks** to inspect a recent successful run. The run summary shows the Pact results and the recommended order for the three services. The evidence archive contains three reports:
 
 | File | What it covers |
 | --- | --- |
 | `three-service-evidence.json` | Deploy Gate, Release Review and Open Policy Agent, with a result for all eight version pairs |
 | `rollback-evidence.json` | Release Review and Open Policy Agent, from the live Pact Broker |
+| `database-evidence.json` | Receipts and Billing, tested against a SQLite database after a migration renames a column |
 
 The original Pact Broker responses are in `records/`. Sign in to GitHub to download the archive within seven days of the run. Generate a fresh report when you want to load one into Jira.
 
-To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and choose the report scope. The scope only changes the Pact report. Select `both` to compare orders, `consumer` for Release Review only, or `provider` for Open Policy Agent only. The three-service report always covers all three.
+To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and choose the report scope. The scope only changes the Pact report. Select `both` to compare orders, `consumer` for Release Review only, or `provider` for Open Policy Agent only. The other two reports don't change.
 
 Download and unzip the evidence archive. Open **Rollback Planner** on the matching Jira issue as its configured publisher, select **Upload report**, and choose one of the reports within 30 minutes of the run. The panel's **Open CI run** link opens the run that produced the report. Checks that run after a push use `VERIFY-1` as their report key.
 
@@ -64,9 +65,11 @@ On x86-64 Linux or Ubuntu on WSL, use Node.js 24, npm, Ruby 3.3 with RubyGems an
 bash validation/run.sh YOUR-123
 ```
 
-Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **three-service-evidence.json** or **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
+Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose one of the three reports within 30 minutes of generating it. The panel refreshes after the upload.
 
 For three services, the panel recommends **Deploy Gate first**. **Why the order matters** shows the failed check that blocks each of the other orders.
+
+In the database report, the older Billing reads a column that the migration renamed, so the panel doesn't recommend an order.
 
 In the Pact report, Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first** and shows the expected and actual HTTP status codes for the failed step. Expand **View step evidence** and select **View Pact verification** to read the captured response inside Jira. The verification and deployment records are also available in `records/` after the runner exits.
 
