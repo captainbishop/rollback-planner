@@ -8,6 +8,8 @@ When several services need to roll back during an outage, the on-call engineer h
 
 Rollback Planner looks for an order that passes at every step and shows it on the incident's Jira issue. It works with Pact contract results, or with any test your CI can run on a pair of versions.
 
+**[Watch the demo video](https://youtu.be/cAiESCw8h98)** to see a rollback go wrong, and how the app finds the right order.
+
 <p align="center">
   <a href="manifest.yml"><img src="https://img.shields.io/badge/Atlassian-Forge-1868DB?style=flat-square" alt="Atlassian Forge manifest"></a>
   <a href="#try-it-in-jira"><img src="https://img.shields.io/badge/Jira-Cloud-1868DB?style=flat-square" alt="Jira Cloud installation"></a>
