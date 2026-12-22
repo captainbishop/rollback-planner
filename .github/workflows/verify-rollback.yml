@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   verify:
-    name: Run Pact Broker and verify both rollback paths
+    name: Run three services and a Pact Broker
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
