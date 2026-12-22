@@ -1,6 +1,6 @@
 # Run Rollback Planner in Jira Cloud
 
-Use a Jira test issue where the configured publisher can add attachments and the reviewer can view the issue. For the included demo, GitHub or the local verification runner starts a Pact Broker. To connect your team's deployments, use an environment recorded by your CI pipeline.
+Use a Jira test issue where the configured publisher can add attachments and the reviewer can view the issue. For the included demo, GitHub or the local verification runner starts the three services and a Pact Broker. To connect your team's deployments, use an environment recorded by your CI pipeline.
 
 ## Install the Forge app
 
@@ -26,7 +26,7 @@ To use the published app, follow [Try it in Jira](../README.md#try-it-in-jira) a
 
 ### Deploy from GitHub Actions
 
-Maintainers can deploy with the **Deploy to Forge** workflow. In the repository's Actions settings, add the secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`, and the variable `FORGE_SITE` with your site's address, such as `YOUR_SITE.atlassian.net`. The workflow verifies both rollback paths against a live Pact Broker, then tests, builds and deploys the app and updates the installation on that site. A failed check stops the deployment. If you change the app's permissions, select **new_permissions** to approve the new major version.
+Maintainers can deploy with the **Deploy to Forge** workflow. In the repository's Actions settings, add the secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`, and the variable `FORGE_SITE` with your site's address, such as `YOUR_SITE.atlassian.net`. The workflow runs the three-service checks and the live Pact Broker checks, then tests, builds and deploys the app and updates the installation on that site. A failed check stops the deployment. If you change the app's permissions, select **new_permissions** to approve the new major version.
 
 To test the Rovo agent, select **demo_site** when you run the workflow. It installs the app on your Forge [demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/), which includes Rovo, and creates that site if you don't have one.
 
@@ -35,19 +35,26 @@ To test the Rovo agent, select **demo_site** when you run the workflow. It insta
 1. As a Jira administrator, open **Apps → Manage your apps** to reach **Connected apps** in Atlassian Administration.
 2. Search for **Rollback Planner** under **Installed apps**. Open the row's **Actions** menu and select **Configure**.
 3. For a test, click **Use my Jira account**. For automated uploads, enter the publisher's account ID from the `accountId` field of its [Jira profile response](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-myself/#api-rest-api-3-myself-get).
-4. Click **Save publisher**. Open a Jira test issue, choose **Rollback Planner**, and grant the app's read access if prompted.
+4. Click **Save publisher**. Open a Jira test issue, choose **Rollback Planner**, and grant the app access if prompted.
 
-The publisher setting applies to the current Jira site.
+The publisher setting applies to the current Jira site. If you also installed a development copy on that site, set the publisher in each copy.
 
 ## Reproduce the Codegeist demo
 
 ### Run it on GitHub
 
-Open **Actions → Verify rollback checks** to inspect a recent successful run. The summary shows the actual contract outcome for each step. Its evidence archive contains `rollback-evidence.json` and the original Pact Broker responses in `records/`. Sign in to GitHub to download the archive within seven days of the run. Generate a fresh report when you want to load one into Jira.
+Open **Actions → Verify rollback checks** to inspect a recent successful run. The run summary shows the result of each check, and the evidence archive contains two reports:
 
-To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and choose the report scope. Select `both` to compare orders, `consumer` for Release Review only, or `provider` for Open Policy Agent only. The workflow starts its own Pact Broker and runs both Open Policy Agent releases.
+| File | What it covers |
+| --- | --- |
+| `three-service-evidence.json` | Deploy Gate, Release Review and Open Policy Agent, with a result for all eight version pairs |
+| `rollback-evidence.json` | Release Review and Open Policy Agent, from the live Pact Broker |
 
-Download and unzip the evidence archive. Open **Rollback Planner** on the matching Jira issue as its configured publisher, select **Upload report**, and choose `rollback-evidence.json` before the expiry time in the run summary. The panel's **Open CI run** link opens the run that produced the report. Automatic checks use `VERIFY-1` as their report key.
+The original Pact Broker responses are in `records/`. Sign in to GitHub to download the archive within seven days of the run. Generate a fresh report when you want to load one into Jira.
+
+To try the result in Jira, run the workflow in a repository where you have write access. You can fork this repo and enable Actions on your fork. Choose **Run workflow**, enter your Jira test issue key, and choose the report scope. The scope only changes the Pact report. Select `both` to compare orders, `consumer` for Release Review only, or `provider` for Open Policy Agent only. The three-service report always covers all three.
+
+Download and unzip the evidence archive. Open **Rollback Planner** on the matching Jira issue as its configured publisher, select **Upload report**, and choose one of the reports within 30 minutes of the run. The panel's **Open CI run** link opens the run that produced the report. Checks that run after a push use `VERIFY-1` as their report key.
 
 ### Run it locally
 
@@ -57,11 +64,13 @@ On x86-64 Linux or Ubuntu on WSL, use Node.js 24, npm, Ruby 3.3 with RubyGems an
 bash validation/run.sh YOUR-123
 ```
 
-Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
+Use the key of your own Jira test issue. The runner prints the output directory after the checks complete. Sign in with the saved publisher account, open **Rollback Planner** on that issue, and click **Upload report**. Choose **three-service-evidence.json** or **rollback-evidence.json** within 30 minutes of generating it. The panel refreshes after the upload.
 
-Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first** and shows the expected and actual HTTP status codes for the failed step. Expand **View step evidence** and select **View Pact verification** to read the captured response inside Jira. The verification and deployment records are also available in `records/` after the runner exits.
+For three services, the panel recommends **Deploy Gate first**. **Why the order matters** shows the failed check that blocks each of the other orders.
 
-With the default report, change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. To generate a report that covers just one service, append `consumer` or `provider` to the command above. The panel opens to that service.
+In the Pact report, Open Policy Agent 0.37.2 rejects the newer Release Review policy. The earlier policy passes against both releases. The panel recommends **Release Review first** and shows the expected and actual HTTP status codes for the failed step. Expand **View step evidence** and select **View Pact verification** to read the captured response inside Jira. The verification and deployment records are also available in `records/` after the runner exits.
+
+With the default Pact report, change **Rollback scope** to **Open Policy Agent only** to see the failed pairing with the currently deployed Release Review version. Choose **Release Review only** to see its target pass against the current Open Policy Agent. To generate a Pact report that covers just one service, append `consumer` or `provider` to the command above. The panel opens to that service.
 
 ## Use results from your CI
 
@@ -138,7 +147,7 @@ On a site with Rovo, open the **Rollback Planner** agent in Rovo Chat. Ask `Whic
 
 To try the agent before you have a report, ask `Show me the sample incident`.
 
-To save the answer, ask `Add the rollback plan to OPS-42`. The agent posts the same comment as the **Add to issue** button, from your account.
+To save the answer, ask `Add the rollback plan to OPS-42`. Rovo shows you the action first. After you select **Confirm selected**, it posts the same comment as the **Add to issue** button, from your account.
 
 You can also add the app's tools to your own agent in Rovo Studio. `get-rollback-plan` takes an issue key, and `get-sample-rollback-plan` returns the sample. Both are read-only.
 
@@ -147,15 +156,15 @@ You can also add the app's tools to your own agent in Rovo Studio. `get-rollback
 Collect a new report after any deployment changes or when the panel says the report has expired. Use the Jira issue key shown on the incident.
 
 - If your team publishes from CI, run **Rollback evidence** with the issue key and the target versions. Select **Reload report** on the Jira issue after the workflow finishes.
-- If you're using the [bundled verification](#reproduce-the-codegeist-demo), run it again with the matching issue key. Open the panel as the configured publisher and upload the new `rollback-evidence.json`. The 30-minute window starts when the collector captures the evidence.
+- If you're using the [bundled verification](#reproduce-the-codegeist-demo), run it again with the matching issue key. Open the panel as the configured publisher and upload the new report. The 30-minute window starts when the collector captures the evidence.
 
-If a step shows **Unknown**, publish a Pact verification for that exact version pair before collecting another report. Expired reports no longer display a rollback order.
+If a step shows **Unknown**, run a test for that exact version pair before collecting another report. With Pact, publish the verification to your broker. Expired reports no longer display a rollback order.
 
-## Verify the journey
+## Check your setup
 
-- In Pact Broker, confirm the two current deployments and the rollback targets you supplied.
-- Publish a report and open **Rollback Planner** on the matching Jira issue. Confirm each result matches the published Pact verification for that exact consumer–provider pair.
-- Expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier captures copies you can inspect after the broker stops.
-- In a Jira issue without a report from the configured publisher, confirm the panel shows **Unknown**.
+- If you use Pact Broker, confirm the two current deployments and the rollback targets you supplied.
+- Publish a report and open **Rollback Planner** on the matching Jira issue. Confirm each result matches your CI run or the published Pact verification for that exact version pair.
+- For a Pact report, expand **View step evidence**. A report from your team's broker links to its verification and deployment records. The bundled verifier captures copies you can inspect after the broker stops.
+- In a Jira issue without a report from the configured publisher, confirm the panel shows **No report on this issue**.
 
 If you distribute your own copy, deploy it to the production Forge environment and enable [Forge app sharing](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app). Test that installation link on a second Jira site and configure the publisher for that site.
